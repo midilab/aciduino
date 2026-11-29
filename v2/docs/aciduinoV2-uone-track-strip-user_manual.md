@@ -94,11 +94,11 @@ The 16 pads play notes on the selected track.
 
 **Recording from the note section**
 
-- **Rec armed + sequencer stopped (step rec):** every pad press writes a note at
-  the current step cursor and advances the cursor one step. Use the **step**
-  section to place the cursor or change the bar.
-- **Rec armed + sequencer playing (realtime rec):** pads record in realtime like
-  a normal MIDI keyboard.
+- **Rec armed, mode `step`, stopped:** every pad press writes a note at the
+  step cursor and advances it one step. Use the **step** section to place the
+  cursor or change the bar.
+- **Rec armed, mode `real`:** pads record in realtime like a normal MIDI
+  keyboard.
 - **Rec off:** pads simply play the track.
 
 ### 3.2 Step
@@ -249,10 +249,13 @@ save; the strip only does live scene loading.
   enough for 8 tracks of up to 64 steps. When that budget is full, new
   step/accent/slide writes are ignored without a warning, so if a section stops
   reacting, clear or shorten a track to free notes.
-- **Updating from an older build:** patterns saved by the previous firmware were
-  stored with a smaller image size, so they can load garbled once. Re-save them
-  after the update. Keep the SD card inserted — the larger image no longer fits
-  the on-chip EEPROM, so EEPROM-only units cannot hold patterns.
+- **Updating from an older build:** the pattern image layout changed (track
+  configs are now bit packed, and the 808 part names are no longer stored), so
+  the stored stride is smaller. The firmware detects the old format and starts a
+  fresh pattern space, but patterns already on the SD card can load garbled
+  once. Re-save them after the update. Keep the SD card inserted — even the
+  smaller full image does not fit the on-chip EEPROM, so EEPROM-only units
+  cannot hold patterns.
 - **Pattern scene loading** loads all tracks at once. Loading a single track is
   done on the OLED pattern page.
 - **Section and track-selection state are not persisted.** A boot starts on the

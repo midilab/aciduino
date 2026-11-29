@@ -85,7 +85,7 @@ void AcidSequencerClass::clearStackNote(int8_t track)
 
 void AcidSequencerClass::setRecMode(REC_MODE rec_mode)
 {
-  ATOMIC(_rec_mode = rec_mode);
+  ATOMIC(_rec_mode = rec_mode; _step_write_track = 0xFF);
 }
 
 REC_MODE AcidSequencerClass::getRecMode()
@@ -95,7 +95,7 @@ REC_MODE AcidSequencerClass::getRecMode()
 
 void AcidSequencerClass::setRecStatus(bool record)
 {
-  ATOMIC(_rec_status = record);
+  ATOMIC(_rec_status = record; _step_write_track = 0xFF);
 }
 
 bool AcidSequencerClass::getRecStatus()
@@ -103,7 +103,7 @@ bool AcidSequencerClass::getRecStatus()
   return _rec_status;
 }
 
-void AcidSequencerClass::input(uint8_t track, uint8_t msg, uint8_t data1, uint8_t data2, uint8_t interrupted)
+void AcidSequencerClass::input(uint8_t track, uint8_t msg, uint8_t data1, uint8_t data2, uint8_t interrupted, bool write_step)
 {
   SEQ_TRACK_TYPE type = _seq.trackType(track);
   if (type == SEQ_TRACK_NONE || track >= SEQ_MAX_TRACKS) {
@@ -132,40 +132,71 @@ void AcidSequencerClass::input(uint8_t track, uint8_t msg, uint8_t data1, uint8_
     }
   }
 
-  if (_rec_status == false || _rec_mode == STEP) {
+  if (_rec_status == false) {
     return;
   }
 
-  //
-  // REALTIME REC MODE with quantization(24 96PPQN pulses per step)
-  //
   uint8_t length = _seq.getLength(track);
-  uint8_t quantized_step = _seq.getCurrentStep(track);
+  if (length == 0) {
+    return;
+  }
 
-  uint32_t tick = 0;
-  ATOMIC(tick = _tick);
+  uint8_t step = 0;
+  bool advance = false;
 
-  // 80% of the step(24 * 0.8 = 19.2): a hit past the boundary quantizes ahead
-  if (tick % 24 > 19) {
-    quantized_step = (quantized_step + 1) % length;
-    // in case quantization ahead of play pointer the note only plays on the
-    // next loop pass(cursor is slice relative and only advances forward)
+  if (_rec_mode == STEP) {
+    // step rec: one note per step, the head restarts at 0 for each track.
+    // The pad surface writes its own steps and only requests the preview.
+    if (write_step == false || msg != NOTE_ON) {
+      return;
+    }
+    if (track != _step_write_track) {
+      _step_write_track = track;
+      _step_write = 0;
+    }
+    step = _step_write;
+    if (step >= length) {
+      step = 0;
+    }
+    advance = true;
+  } else {
+    //
+    // REALTIME REC MODE with quantization(24 96PPQN pulses per step)
+    //
+    step = _seq.getCurrentStep(track);
+
+    uint32_t tick = 0;
+    ATOMIC(tick = _tick);
+
+    // 80% of the step(24 * 0.8 = 19.2): a hit past the boundary quantizes ahead
+    if (tick % 24 > 19) {
+      step = (step + 1) % length;
+      // in case quantization ahead of play pointer the note only plays on the
+      // next loop pass(cursor is slice relative and only advances forward)
+    }
   }
 
   if (msg == NOTE_ON) {
+    bool stored = false;
+
     if (type == SEQ_TRACK_808) {
       // check wich part we should record
       int8_t part = _seq.partByNote(track, data1);
       if (part >= 0) {
         setTrackVoice(track, (uint8_t)part);
-        _seq.upsertNoteOn(track, quantized_step, _seq.partNote(track, (uint8_t)part), accent ? SEQ_EV_ACCENT : 0, true);
+        stored = _seq.upsertNoteOn(track, step, _seq.partNote(track, (uint8_t)part), accent ? SEQ_EV_ACCENT : 0, true);
       }
     } else if (type == SEQ_TRACK_POLY) {
       // chord: accumulate notes, dedupe the same note on the same step
-      _seq.upsertNoteOn(track, quantized_step, data1, accent ? SEQ_EV_ACCENT : 0, true);
+      stored = _seq.upsertNoteOn(track, step, data1, accent ? SEQ_EV_ACCENT : 0, true);
     } else {
       // 303 mono: replace the note of this step, keep slide/tie
-      _seq.upsertNoteOn(track, quantized_step, data1, accent ? SEQ_EV_ACCENT : 0, false);
+      stored = _seq.upsertNoteOn(track, step, data1, accent ? SEQ_EV_ACCENT : 0, false);
+    }
+
+    // only a note that was actually stored consumes a step
+    if (stored && advance) {
+      _step_write = (step + 1) % length;
     }
   }
 
@@ -584,11 +615,6 @@ int8_t AcidSequencerClass::getTrackVoiceByNote(uint8_t track, uint8_t note)
 const char * AcidSequencerClass::getTrackVoiceName(uint8_t track, uint8_t voice)
 {
   return _seq.partName(track, voice);
-}
-
-void AcidSequencerClass::setTrackVoiceName(uint8_t track, uint8_t voice, const char *name)
-{
-  _seq.setPartName(track, voice, name);
 }
 
 void AcidSequencerClass::setMute(uint8_t track, uint8_t voice, uint8_t mute)

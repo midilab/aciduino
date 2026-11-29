@@ -12,6 +12,11 @@
 
 #include "seq_track_handler.h"
 
+// default 808 part names(general midi drum map), const per part index.
+// Lives here instead of inside SEQ_PART: it was never editable at runtime,
+// so keeping 3 bytes per part in the saved image was pure waste.
+extern const char _part_names_808[PARTS_808][MAX_PART_NAME_CHARS];
+
 class SeqHandler808 : public SeqTrackHandler
 {
   public:

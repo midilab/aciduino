@@ -1366,7 +1366,12 @@ void Aciduino::midiInputHandler(uctrl::protocol::midi::MIDI_MESSAGE * msg, uint8
     //
     case uctrl::protocol::midi::NoteOn:
     case uctrl::protocol::midi::NoteOff:
-      aciduino.seq.input(aciduino._selected_track, msg->type == uctrl::protocol::midi::NoteOn ? NOTE_ON : NOTE_OFF, msg->data1, msg->data2, interrupted);
+      // only the rec input drives the selected track; the clock port may be a
+      // different device and is polled separately at 250us
+      if (port != aciduino._midi_rec_port) {
+        break;
+      }
+      aciduino.seq.input(aciduino._selected_track, msg->type == uctrl::protocol::midi::NoteOn ? NOTE_ON : NOTE_OFF, msg->data1, msg->data2, interrupted, true);
       break;
 
     //

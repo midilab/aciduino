@@ -25,6 +25,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "setup.h"
 #include "seq_helpers.h"
@@ -69,35 +70,42 @@ typedef struct
   uint8_t flags;   // SEQ_EV_*
 } SEQ_EVENT;      // 3 bytes per note
 
+// 808 drum part. The name is not stored: it is a constant per part index,
+// see _part_names_808(handler_808.h), and was never editable at runtime.
 typedef struct
 {
-  uint8_t note;
-  uint8_t mute;
-  char    name[MAX_PART_NAME_CHARS];
-} SEQ_PART;       // 808 drum part
+  uint8_t note:7;
+  uint8_t mute:1;
+} SEQ_PART;       // 1 byte per part
 
+// Bit packed to the real value ranges: 90 bits of state in 12 bytes.
+// Fields are ordered so no field straddles a 16 bit unit, which makes the
+// layout identical on every little endian GCC target(avr, arm, x86) instead
+// of implementation defined, and costs no extra space.
 typedef struct
 {
   // config
-  uint8_t  type;        // SEQ_TRACK_TYPE
-  uint8_t  length;      // pattern length in steps (2..SEQ_MAX_STEP)
-  int8_t   shift;       // step offset
-  uint8_t  mute;
-  int8_t   transpose;
-  uint8_t  gate;        // default note length in 96PPQN pulses
-  uint8_t  note_vel;
-  uint8_t  accent_vel;
-  uint8_t  tune;        // 303 harmonizer tune (0 = off)
-  uint8_t  last_note;   // last note touched on this track (off step editing)
-  // shared pool range (packed in slot order)
-  uint16_t start;       // first pool index of this track events
-  uint16_t count;       // number of events in range
-  // playback
-  uint16_t cursor;      // slice relative read cursor
-  uint8_t  cur_step;    // current local step(playback position)
+  int16_t  shift:8;       // step offset (-SEQ_MAX_STEP..SEQ_MAX_STEP)
+  int16_t  transpose:5;   // -12..12
+  uint16_t type:2;        // SEQ_TRACK_TYPE
+  uint16_t mute:1;
+  uint16_t length:7;      // pattern length in steps (2..SEQ_MAX_STEP)
+  uint16_t gate:5;        // default note length in 96PPQN pulses (1..24)
+  uint16_t tune:4;        // 303 harmonizer tune (0 = off, max 12)
+  uint16_t note_vel:7;
+  uint16_t accent_vel:7;
+  uint16_t last_note:7;   // last note touched on this track (off step editing)
+  uint16_t start:9;       // first pool index of this track events
+  uint16_t cur_step:6;    // current local step(playback position)
+  uint16_t count:9;       // number of events in range
+  uint16_t cursor:9;      // slice relative read cursor
+  uint16_t roll_type:4;   // ROLL_TYPE (max SUB_STEP_2 == 15)
   // 808
   SEQ_PART parts[PARTS_808];
-  uint8_t  roll_type;
+  // pad: AVR aligns to 1 byte, ARM/x86 to 2, so without it the same struct
+  // is 23 bytes on avr-gcc and 24 on arm-gcc. A stored image must have one
+  // stride on every board(SD card moves between them).
+  uint8_t  reserved;
 } SEQ_TRACK;
 
 // the whole sequencer state is one contiguous image: save/load it as a block
@@ -105,18 +113,29 @@ typedef struct
 {
   SEQ_TRACK tracks[SEQ_MAX_TRACKS];
   SEQ_EVENT pool[SEQ_MAX_NOTES];
-  uint8_t   mask[SEQ_MAX_TRACKS][16];  // 128 bit midi note mute mask(808 parts)
 } SEQ_IMAGE;
 
 // runtime active notes(not part of the image)
 typedef struct
 {
-  uint8_t track;
-  uint8_t note;    // note that actually fired(after hook/transpose)
-  uint8_t keep;    // 1 = suppress note off(303 same pitch gate)
-  uint8_t roll;    // pulses left in roll window (0 = none)
-  int16_t len;     // gate countdown, -1 = slot empty
+  uint16_t track:3;  // 0..SEQ_MAX_TRACKS-1 (max 8 slots)
+  uint16_t note:7;   // note that actually fired(after hook/transpose)
+  uint16_t keep:1;   // 1 = suppress note off(303 same pitch gate)
+  uint16_t roll:5;   // pulses left in roll window (0 = none, max 24)
+  int16_t  len:12;   // gate countdown, -1 = slot empty
 } SEQ_ACTIVE;
+
+// the widths above are load bearing: a stored image depends on them, so a
+// toolchain that packs differently must fail the build
+static_assert(sizeof(SEQ_PART) == 1, "SEQ_PART must stay 1 byte");
+static_assert(offsetof(SEQ_TRACK, parts) == 12, "SEQ_TRACK bit word layout drifted");
+static_assert(sizeof(SEQ_TRACK) == 24, "SEQ_TRACK must stay 24 bytes");
+static_assert(sizeof(SEQ_EVENT) == 3, "SEQ_EVENT must stay 3 bytes");
+static_assert(sizeof(SEQ_ACTIVE) == 4, "SEQ_ACTIVE must stay 4 bytes");
+static_assert(SEQ_MAX_NOTES <= 512, "start/count/cursor are 9 bit");
+static_assert(SEQ_MAX_TRACKS <= 8, "SEQ_ACTIVE track is 3 bit");
+static_assert(SEQ_MAX_STEP <= 64, "cur_step is 6 bit");
+static_assert(SEQ_TRACK_COUNT <= 4, "type is 2 bit");
 
 // note transform hook: return transformed note or 0xFF to suppress the note
 typedef uint8_t (*SEQ_NOTE_HOOK)(uint8_t note, uint8_t track);
@@ -198,7 +217,7 @@ class NoteSequencer
     bool    setPartNote(uint8_t track, uint8_t part, uint8_t note); // remaps track events
     void    setPartMute(uint8_t track, uint8_t part, uint8_t mute); // rebuilds fast mute mask
     uint8_t partMute(uint8_t track, uint8_t part);
-    void    setPartName(uint8_t track, uint8_t part, const char *name);
+    // names are const per part index(handler_808.h), nothing to set
     const char * partName(uint8_t track, uint8_t part);
     uint8_t getRollType(uint8_t track);
     void    setRollType(uint8_t track, uint8_t type);
@@ -250,7 +269,6 @@ class NoteSequencer
 
     uint16_t poolTotal();
     void     rebuildStarts();
-    void     rebuildMask(uint8_t track);
     SEQ_EVENT * slice(uint8_t track);
     int16_t  findEvent(uint8_t track, uint8_t step, uint8_t note); // slice relative, -1 when missing
     void     removeEventAt(uint8_t track, uint16_t slice_pos);

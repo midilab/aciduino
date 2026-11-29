@@ -12,6 +12,7 @@
 
 #include "sequencer.h"
 #include "seq_track_handler.h"
+#include "handler_808.h"
 
 NoteSequencer::NoteSequencer()
 {
@@ -99,7 +100,6 @@ bool NoteSequencer::deleteTrack(uint8_t track)
   // compact the pool through the single clear path, then free the slot
   clearNotes(track);
   _img.tracks[track].type = SEQ_TRACK_NONE;
-  rebuildMask(track);
   return true;
 }
 
@@ -153,7 +153,6 @@ void NoteSequencer::initTrack(uint8_t track)
   tr->cursor = 0;
   tr->cur_step = 0;
   h->resetTrack(*tr);
-  rebuildMask(track);
 }
 
 //
@@ -670,7 +669,6 @@ bool NoteSequencer::setPartNote(uint8_t track, uint8_t part, uint8_t note)
     tr->last_note = note;
   }
 
-  rebuildMask(track);
   return true;
 }
 
@@ -680,7 +678,6 @@ void NoteSequencer::setPartMute(uint8_t track, uint8_t part, uint8_t mute)
     return;
   }
   ATOMIC(_img.tracks[track].parts[part].mute = mute ? 1 : 0);
-  rebuildMask(track);
 }
 
 uint8_t NoteSequencer::partMute(uint8_t track, uint8_t part)
@@ -691,24 +688,13 @@ uint8_t NoteSequencer::partMute(uint8_t track, uint8_t part)
   return _img.tracks[track].parts[part].mute;
 }
 
-void NoteSequencer::setPartName(uint8_t track, uint8_t part, const char *name)
-{
-  if (track >= SEQ_MAX_TRACKS || part >= PARTS_808 || name == nullptr) {
-    return;
-  }
-
-  SEQ_PART *p = &_img.tracks[track].parts[part];
-  p->name[0] = name[0];
-  p->name[1] = (name[1]) ? name[1] : 0;
-  p->name[2] = 0;
-}
-
 const char * NoteSequencer::partName(uint8_t track, uint8_t part)
 {
   if (track >= SEQ_MAX_TRACKS || part >= PARTS_808) {
     return "";
   }
-  return (const char *)_img.tracks[track].parts[part].name;
+  // const per part index: no name bytes in SEQ_PART or in the saved image
+  return _part_names_808[part];
 }
 
 uint8_t NoteSequencer::getRollType(uint8_t track)
@@ -962,7 +948,14 @@ bool NoteSequencer::isNoteMuted(uint8_t track, uint8_t note) const
   if (track >= SEQ_MAX_TRACKS || note > 127) {
     return false;
   }
-  return GET_BIT(_img.mask[track][note >> 3], note & 7) != 0;
+  // 11 parts: scanning them beats keeping a per track 128 bit mask around
+  const SEQ_TRACK &tr = _img.tracks[track];
+  for (uint8_t p = 0; p < PARTS_808; p++) {
+    if (tr.parts[p].mute && tr.parts[p].note == note) {
+      return true;
+    }
+  }
+  return false;
 }
 
 //
@@ -1044,9 +1037,6 @@ bool NoteSequencer::loadTrackImage(uint8_t track, const void *buf)
   tr->cursor = 0;
 
   rebuildStarts();
-  if (tr->type == SEQ_TRACK_808) {
-    rebuildMask(track);
-  }
   ATOMIC(tr->mute = 0);
   return true;
 }
@@ -1133,15 +1123,6 @@ bool NoteSequencer::loadTrackImageTo(SEQ_IMAGE *img, uint8_t track, const void *
     off += img->tracks[t].count;
   }
 
-  memset(img->mask[track], 0, 16);
-  if (dst->type == SEQ_TRACK_808) {
-    for (uint8_t p = 0; p < PARTS_808; p++) {
-      if (dst->parts[p].mute) {
-        SET_BIT(img->mask[track][dst->parts[p].note >> 3], dst->parts[p].note & 7);
-      }
-    }
-  }
-
   return true;
 }
 
@@ -1161,7 +1142,6 @@ static void seqApplySetup(SEQ_TRACK &tr, const SEQ_TRACK &in)
   tr.roll_type = in.roll_type;
   for (uint8_t p = 0; p < PARTS_808; p++) {
     tr.parts[p].note = in.parts[p].note;
-    memcpy(tr.parts[p].name, in.parts[p].name, MAX_PART_NAME_CHARS);
   }
 }
 
@@ -1219,7 +1199,6 @@ void NoteSequencer::applyTrackSetup(uint8_t track, const SEQ_TRACK &setup)
   if (remap) {
     seqRemap808Events(slice(track), tr->count, old_parts, tr->parts);
   }
-  rebuildMask(track);
 }
 
 void NoteSequencer::applyLayoutToImage(SEQ_IMAGE *img, const SEQ_TRACK *layout, uint16_t reset_mask)
@@ -1284,15 +1263,6 @@ void NoteSequencer::applyLayoutToImage(SEQ_IMAGE *img, const SEQ_TRACK *layout, 
     // a same type track keeps its mute state; new/dropped slots were memset
     src_off += src_count;
     off += keep;
-
-    memset(img->mask[t], 0, 16);
-    if (tr->type == SEQ_TRACK_808) {
-      for (uint8_t p = 0; p < PARTS_808; p++) {
-        if (tr->parts[p].mute) {
-          SET_BIT(img->mask[t][tr->parts[p].note >> 3], tr->parts[p].note & 7);
-        }
-      }
-    }
   }
 }
 
@@ -1380,32 +1350,7 @@ bool NoteSequencer::exportTrackImage(uint8_t track, SEQ_IMAGE *img)
     off += img->tracks[t].count;
   }
 
-  memset(img->mask[track], 0, 16);
-  if (dst->type == SEQ_TRACK_808) {
-    for (uint8_t p = 0; p < PARTS_808; p++) {
-      if (dst->parts[p].mute) {
-        SET_BIT(img->mask[track][dst->parts[p].note >> 3], dst->parts[p].note & 7);
-      }
-    }
-  }
-
   return true;
-}
-
-void NoteSequencer::rebuildMask(uint8_t track)
-{
-  SEQ_TRACK *tr = &_img.tracks[track];
-  memset(_img.mask[track], 0, 16);
-
-  if (tr->type != SEQ_TRACK_808) {
-    return;
-  }
-
-  for (uint8_t p = 0; p < PARTS_808; p++) {
-    if (tr->parts[p].mute) {
-      SET_BIT(_img.mask[track][tr->parts[p].note >> 3], tr->parts[p].note & 7);
-    }
-  }
 }
 
 //

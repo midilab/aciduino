@@ -13,9 +13,12 @@
 #include "bjorklund.h"
 
 // default 808 part setup (general midi drum map)
-static const struct { const char *name; uint8_t note; } _default_parts_808[PARTS_808] = {
-  {"bd", 36}, {"sd", 38}, {"lt", 41}, {"mt", 45}, {"ht", 48},
-  {"rs", 37}, {"cp", 39}, {"cb", 51}, {"cy", 49}, {"oh", 46}, {"ch", 42}
+static const uint8_t _default_part_notes_808[PARTS_808] = {
+  36, 38, 41, 45, 48, 37, 39, 51, 49, 46, 42
+};
+
+const char _part_names_808[PARTS_808][MAX_PART_NAME_CHARS] = {
+  "bd", "sd", "lt", "mt", "ht", "rs", "cp", "cb", "cy", "oh", "ch"
 };
 
 uint8_t SeqHandler808::type() const
@@ -29,11 +32,8 @@ void SeqHandler808::resetTrack(SEQ_TRACK &tr) const
   tr.roll_type = SUB_STEP_1;
 
   for (uint8_t p = 0; p < PARTS_808; p++) {
-    tr.parts[p].note = _default_parts_808[p].note;
+    tr.parts[p].note = _default_part_notes_808[p];
     tr.parts[p].mute = 0;
-    tr.parts[p].name[0] = _default_parts_808[p].name[0];
-    tr.parts[p].name[1] = _default_parts_808[p].name[1];
-    tr.parts[p].name[2] = 0;
   }
 }
 

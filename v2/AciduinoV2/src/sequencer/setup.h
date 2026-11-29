@@ -34,7 +34,7 @@
 #endif
 
 // pattern length per track is stored as a single step byte
-#define SEQ_MAX_STEP            64
+#define SEQ_MAX_STEP            32
 
 // 808 drum parts per 808 track
 #define PARTS_808               11
@@ -46,9 +46,9 @@
 #define SEQ_DEFAULT_ACCENT_VEL  127
 
 // default pattern lengths when a track is created
-#define STEP_DEFAULT_LENGTH_303   32
-#define STEP_DEFAULT_LENGTH_808   64
-#define STEP_DEFAULT_LENGTH_POLY  64
+#define STEP_DEFAULT_LENGTH_303   16
+#define STEP_DEFAULT_LENGTH_808   32
+#define STEP_DEFAULT_LENGTH_POLY  32
 
 //
 // Default layout counts(see NoteSequencer::init).

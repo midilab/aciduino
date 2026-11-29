@@ -52,6 +52,9 @@ class AcidSequencerClass
       uint8_t _rec_mode = REALTIME;
       volatile bool _rec_status = false;
       volatile uint32_t _tick = 0;
+      // step rec write head, restarts at 0 when the target track changes
+      uint8_t _step_write = 0;
+      uint8_t _step_write_track = 0xFF;
 
       void (*_out)(uint8_t msg_type, uint8_t note, uint8_t velocity, uint8_t track);
 
@@ -77,7 +80,7 @@ class AcidSequencerClass
       //
       // realtime rec and step rec modes support
       //
-      void input(uint8_t track, uint8_t msg, uint8_t data1, uint8_t data2, uint8_t interrupted = 0);
+      void input(uint8_t track, uint8_t msg, uint8_t data1, uint8_t data2, uint8_t interrupted = 0, bool write_step = false);
       void setRecStatus(bool record);
       bool getRecStatus();
       void setRecMode(REC_MODE rec_mode);
@@ -167,7 +170,6 @@ class AcidSequencerClass
       uint8_t getTrackVoiceConfig(uint8_t track);
       int8_t getTrackVoiceByNote(uint8_t track, uint8_t note);
       const char * getTrackVoiceName(uint8_t track = 0, uint8_t voice = 0);
-      void setTrackVoiceName(uint8_t track, uint8_t voice, const char *name);
       void setMute(uint8_t track, uint8_t voice, uint8_t mute);
       uint8_t getMute(uint8_t track, uint8_t voice);
 

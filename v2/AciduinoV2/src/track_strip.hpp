@@ -369,7 +369,8 @@ inline void TrackStrip::tick()
 {
   if (!gate_dirty) return;
   gate_dirty = false;
-  if (section != TRACK_STRIP_NOTE || uCtrl.dout == nullptr) return;
+  // the shift overlay owns the 16 leds while it is held
+  if (section != TRACK_STRIP_NOTE || shiftHeld() || uCtrl.dout == nullptr) return;
   // interrupt context: stage the buffer now, the dout task clocks it out <=5ms
   writeNoteLeds(1);
 }

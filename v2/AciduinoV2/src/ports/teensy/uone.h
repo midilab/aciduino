@@ -1,15 +1,10 @@
 #include "../../uCtrl/uCtrl.h"
 
-// uONE has 8 selector pads: keep one track slot per pad
+// your seq setup
 #define SEQ_MAX_TRACKS 8
 
 #include "../../aciduino.hpp"
 
-//uONE!
-
-// hardware fix:
-// ain1 solder joint probrably lossy(or short circuit)
-// resolder the touch 4067 chip because looks like there are some loosy ones.
 //============================================
 // Aciduino Features Setup
 //============================================
@@ -71,8 +66,8 @@
 // rev0.1 copper sends control line3 to pin4, swap lives in the board;
 // rev 0.2: fix copper and set this back to 3
 #define POT_CTRL_PIN1             6
-#define POT_CTRL_PIN2             5
-#define POT_CTRL_PIN3             4
+#define POT_CTRL_PIN2             4
+#define POT_CTRL_PIN3             5
 #define POT_MUX_COMM1             A1
 #define POT_MUX_COMM2             A0
 
@@ -174,8 +169,8 @@ void initPort() {
   // uCtrl realtime deals
   // process midi at 250 microseconds speed
   uCtrl.setOn250usCallback(Aciduino::midiHandleSync);
-  // process midi input at 1ms speed
-  uCtrl.setOn1msCallback(Aciduino::midiHandle);
+  // process midi input at 1ms speed, strip note leds ride the same tick
+  uCtrl.setOn1msCallback(trackStripTick);
 
   //
   // SdCard Module

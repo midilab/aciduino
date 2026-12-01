@@ -210,12 +210,16 @@ public:
   // check sequencer/acid_sequencer.h for interface
   AcidSequencerClass seq;
 
+  // optional observer of every played note(playback, live input, preview)
+  static void setNoteOutCallback(void (*callback)(uint8_t msg_type, uint8_t note, uint8_t velocity, uint8_t track));
+
 private:
   void initSequencer();
   void uClockSetup();
   void storageSetup();
 
   // output handlers
+  static void (*_note_out)(uint8_t msg_type, uint8_t note, uint8_t velocity, uint8_t track);
   static void sequencerOutHandler(uint8_t msg_type, uint8_t note, uint8_t velocity, uint8_t track);
   void midiSequencerOutHandler(uint8_t msg_type, uint8_t byte1, uint8_t byte2, uint8_t channel, uint8_t port);
 

@@ -1314,8 +1314,19 @@ int Aciduino::freeRam ()
 #endif
 
 // used by aciduino.seq object as callback to spill data out
+void (*Aciduino::_note_out)(uint8_t msg_type, uint8_t note, uint8_t velocity, uint8_t track) = nullptr;
+
+void Aciduino::setNoteOutCallback(void (*callback)(uint8_t msg_type, uint8_t note, uint8_t velocity, uint8_t track))
+{
+  _note_out = callback;
+}
+
 void Aciduino::sequencerOutHandler(uint8_t msg_type, uint8_t note, uint8_t velocity, uint8_t track)
 {
+  // surfaces mirroring the instrument(led strip) hook here, before the output
+  if (_note_out != nullptr) {
+    _note_out(msg_type, note, velocity, track);
+  }
   switch(aciduino._track_output_setup[track].output) {
     case MIDI_OUTPUT:
       aciduino.midiSequencerOutHandler(msg_type, note, velocity, aciduino._track_output_setup[track].channel, aciduino._track_output_setup[track].port);

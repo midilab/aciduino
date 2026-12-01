@@ -69,14 +69,24 @@ struct TrackStrip
   uint16_t keys_active = 0;
   uint8_t keys_note[16] = {0};
   uint8_t keys_track = 0;
+  // notes being played by the instrument(sequencer or midi input) on the
+  // selected track, shown on the note section leds
+  uint16_t gate_active = 0;
+  uint8_t gate_track = 0xFF;
 
   void init();
 
   // uCtrl module callbacks
   void input(uint8_t port, uint16_t value);
   void render();
+  // 1ms tick: paint note leds from the gate mask right after the midi read
+  void tick();
+  // every played note(channel/track routed elsewhere)
+  void noteOut(uint8_t msg_type, uint8_t note, uint8_t velocity, uint8_t track);
 
   private:
+  bool gate_dirty = false;
+  void writeNoteLeds(uint8_t interrupted = 0);
   uint8_t padBase();
   bool shiftHeld();
   uint8_t track();
@@ -112,12 +122,25 @@ inline void trackStripRender()
   trackStrip.render();
 }
 
+inline void trackStripNoteOut(uint8_t msg_type, uint8_t note, uint8_t velocity, uint8_t track)
+{
+  trackStrip.noteOut(msg_type, note, velocity, track);
+}
+
+// 1ms uCtrl callback: midi read + note led paint
+inline void trackStripTick()
+{
+  Aciduino::midiHandle();
+  trackStrip.tick();
+}
+
 inline void TrackStrip::init()
 {
   // one handler for every input module so the pads can come from din or touch
   if (uCtrl.din != nullptr) uCtrl.din->setCallback(trackStripInput);
   if (uCtrl.touch != nullptr) uCtrl.touch->setCallback(trackStripInput);
   uCtrl.setLoopCallback(trackStripRender);
+  Aciduino::setNoteOutCallback(trackStripNoteOut);
 }
 
 inline uint8_t TrackStrip::padBase()
@@ -314,6 +337,56 @@ inline void TrackStrip::resetKeys()
   }
 }
 
+//
+// played notes(sequencer playback, midi input on rec port, pad preview)
+//
+inline void TrackStrip::noteOut(uint8_t msg_type, uint8_t note, uint8_t, uint8_t trk)
+{
+  // only the selected track owns the note section leds
+  if (trk != track()) return;
+
+  int8_t bit;
+  if (aciduino.seq.trackType(trk) == SEQ_TRACK_808) {
+    // 808: one led per drum element
+    bit = aciduino.seq.getTrackVoiceByNote(trk, note);
+  } else {
+    // 303/poly: only notes inside the pad octave light a led
+    bit = (int16_t)note - note_base;
+    if (bit < 0 || bit >= 16) return;
+  }
+  if (bit < 0) return;
+
+  // the uClock callback and the 1ms callback can both get here
+  ATOMIC(
+    if (gate_track != trk) { gate_track = trk; gate_active = 0; }
+    if (msg_type == NOTE_ON) gate_active |= (uint16_t)(1 << bit);
+    else gate_active &= (uint16_t)~(1 << bit);
+    gate_dirty = true;
+  )
+}
+
+inline void TrackStrip::tick()
+{
+  if (!gate_dirty) return;
+  gate_dirty = false;
+  if (section != TRACK_STRIP_NOTE || uCtrl.dout == nullptr) return;
+  // interrupt context: stage the buffer now, the dout task clocks it out <=5ms
+  writeNoteLeds(1);
+}
+
+inline void TrackStrip::writeNoteLeds(uint8_t interrupted)
+{
+  uint8_t sel = track();
+  uint8_t type = aciduino.seq.trackType(sel);
+  // a mask from another track is stale, dropped on its next note
+  uint16_t mask = keys_active | (gate_track == sel ? gate_active : 0);
+  for (uint8_t i=0; i < 16; i++) {
+    bool playable = type != SEQ_TRACK_NONE && !(type == SEQ_TRACK_808 && i >= PARTS_808);
+    bool on = playable && (mask & (1 << i));
+    uCtrl.dout->write(TRACK_STRIP_LED_BASE + 8 + i, on ? HIGH : LOW, interrupted);
+  }
+}
+
 inline void TrackStrip::advanceStep()
 {
   uint16_t size = aciduino.seq.getTrackLength(track());
@@ -438,11 +511,7 @@ inline void TrackStrip::render()
 
   switch (section) {
     case TRACK_STRIP_NOTE:
-      for (uint8_t i=0; i < 16; i++) {
-        bool playable = type != SEQ_TRACK_NONE && !(type == SEQ_TRACK_808 && i >= PARTS_808);
-        bool on = playable && (keys_active & (1 << i));
-        uCtrl.dout->write(led + i, on ? HIGH : LOW);
-      }
+      writeNoteLeds();
       break;
 
     case TRACK_STRIP_STEP: {

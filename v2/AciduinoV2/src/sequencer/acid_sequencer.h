@@ -108,6 +108,7 @@ class AcidSequencerClass
       //
       uint8_t createTrack(uint8_t type);
       bool deleteTrack(uint8_t track);
+      bool changeTrackType(uint8_t track, uint8_t type);
       uint8_t trackType(uint8_t track);
       uint8_t getTrackNumber();
       bool is303(uint8_t track);

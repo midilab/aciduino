@@ -34,6 +34,7 @@ void NoteSequencer::factoryReset()
     _img.tracks[t].type = SEQ_TRACK_NONE;
     _img.tracks[t].count = 0;
     _img.tracks[t].cursor = 0;
+    _img.tracks[t].epoch = 0;
   }
   rebuildStarts();
   clearActiveNotes(-1);
@@ -58,6 +59,15 @@ void NoteSequencer::init()
 // track management (input side)
 //
 
+// a slot generation bump invalidates every stored pattern that still carries
+// the old notes. 0 is the factory generation; bumped values never go back to 0.
+// shortcut: an 8 bit epoch wraps after 255 changes on one slot
+static uint8_t nextEpoch(uint8_t epoch)
+{
+  epoch++;
+  return epoch == 0 ? 1 : epoch;
+}
+
 uint8_t NoteSequencer::createTrack(SEQ_TRACK_TYPE type)
 {
   if (type == SEQ_TRACK_NONE || type >= SEQ_TRACK_COUNT) {
@@ -75,8 +85,11 @@ uint8_t NoteSequencer::createTrack(SEQ_TRACK_TYPE type)
     }
 
     SEQ_TRACK *tr = &_img.tracks[t];
+    // fresh factory slots keep generation 0 so old sessions stay readable
+    uint8_t epoch = tr->epoch == 0 ? 0 : nextEpoch(tr->epoch);
     memset(tr, 0, sizeof(SEQ_TRACK));
     tr->type = type;
+    tr->epoch = epoch;
     tr->gate = SEQ_DEFAULT_GATE;
     tr->note_vel = SEQ_DEFAULT_NOTE_VEL;
     tr->accent_vel = SEQ_DEFAULT_ACCENT_VEL;
@@ -96,10 +109,66 @@ bool NoteSequencer::deleteTrack(uint8_t track)
     return false;
   }
 
+  SEQ_TRACK *tr = &_img.tracks[track];
+  uint8_t epoch = nextEpoch(tr->epoch);
   clearActiveNotes(track);
   // compact the pool through the single clear path, then free the slot
   clearNotes(track);
-  _img.tracks[track].type = SEQ_TRACK_NONE;
+  tr->type = SEQ_TRACK_NONE;
+  tr->epoch = epoch;
+  return true;
+}
+
+bool NoteSequencer::changeTrackType(uint8_t track, SEQ_TRACK_TYPE type)
+{
+  if (track >= SEQ_MAX_TRACKS || type == SEQ_TRACK_NONE || type >= SEQ_TRACK_COUNT) {
+    return false;
+  }
+
+  SEQ_TRACK *tr = &_img.tracks[track];
+  uint8_t old_type = tr->type;
+  if (old_type == SEQ_TRACK_NONE || old_type == type) {
+    return false;
+  }
+
+  const SeqTrackHandler *h = SEQ_HANDLER_TABLE[type];
+  if (h == nullptr) {
+    return false;
+  }
+
+  // setup that is meaningful on every track type survives the change
+  int8_t shift = tr->shift;
+  int8_t transpose = tr->transpose;
+  uint8_t length = tr->length;
+  uint8_t gate = tr->gate;
+  uint8_t note_vel = tr->note_vel;
+  uint8_t accent_vel = tr->accent_vel;
+  uint8_t tune = tr->tune;
+  bool keep_tune = (old_type != SEQ_TRACK_808 && type != SEQ_TRACK_808);
+  uint8_t mute = tr->mute;
+  uint8_t epoch = nextEpoch(tr->epoch);
+
+  clearActiveNotes(track);
+  clearNotes(track);
+
+  memset(tr->parts, 0, sizeof(tr->parts));
+  tr->type = type;
+  tr->roll_type = SUB_STEP_1;
+  h->resetTrack(*tr);
+
+  // the handler supplied the type defaults; restore the shared setup
+  tr->shift = shift;
+  tr->transpose = transpose;
+  tr->length = length;
+  tr->gate = gate;
+  tr->note_vel = note_vel;
+  tr->accent_vel = accent_vel;
+  tr->tune = keep_tune ? tune : 0;
+  tr->mute = mute;
+  tr->last_note = 36;
+  tr->epoch = epoch;
+  tr->cursor = 0;
+  tr->cur_step = 0;
   return true;
 }
 
@@ -1012,8 +1081,10 @@ bool NoteSequencer::loadTrackImage(uint8_t track, const void *buf)
   SEQ_TRACK saved;
   memcpy(&saved, raw + 2, sizeof(SEQ_TRACK));
 
-  // a blob may only be restored into a track of the same known type
-  if (saved.type == SEQ_TRACK_NONE || saved.type >= SEQ_TRACK_COUNT || saved.type != tr->type) {
+  // a blob may only be restored into a track of the same known type and
+  // generation: stale notes must stay dead even when the type matches again
+  if (saved.type == SEQ_TRACK_NONE || saved.type >= SEQ_TRACK_COUNT ||
+      saved.type != tr->type || saved.epoch != tr->epoch) {
     return false;
   }
 
@@ -1132,6 +1203,7 @@ bool NoteSequencer::loadTrackImageTo(SEQ_IMAGE *img, uint8_t track, const void *
 
 static void seqApplySetup(SEQ_TRACK &tr, const SEQ_TRACK &in)
 {
+  tr.epoch = in.epoch;
   tr.length = (in.length < 2) ? 2 : in.length;
   tr.shift = in.shift;
   tr.transpose = in.transpose;
@@ -1224,8 +1296,8 @@ void NoteSequencer::applyLayoutToImage(SEQ_IMAGE *img, const SEQ_TRACK *layout, 
     }
     uint16_t keep = 0;
 
-    if (valid && tr->type == desired && !force) {
-      // same track type: keep its notes and take the session setup
+    if (valid && tr->type == desired && tr->epoch == layout[t].epoch && !force) {
+      // same track type and generation: keep its notes and take the setup
       keep = src_count;
       if (keep > 0) {
         memmove(&img->pool[off], &img->pool[src_off], keep * sizeof(SEQ_EVENT));
@@ -1253,6 +1325,8 @@ void NoteSequencer::applyLayoutToImage(SEQ_IMAGE *img, const SEQ_TRACK *layout, 
           h->resetTrack(*tr);
         }
         seqApplySetup(*tr, layout[t]);
+      } else {
+        tr->epoch = layout[t].epoch;
       }
     }
 

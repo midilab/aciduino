@@ -779,13 +779,6 @@ void Aciduino::saveSession()
   uCtrl.storage->save((void*)_generative_808, sizeof(_generative_808));
   uCtrl.storage->save((void*)_control_map_global, sizeof(_control_map_global));
   uCtrl.storage->save((void*)_track_output_setup, sizeof(_track_output_setup));
-
-  // a changed layout is propagated to every stored pattern so session and
-  // pattern data never disagree
-  if (_layout_reset_mask) {
-    sanitizePatterns();
-    _layout_reset_mask = 0;
-  }
 }
 
 // capture the live track layout and persist it(session record)
@@ -823,25 +816,19 @@ void Aciduino::syncTrackLayout()
   }
 }
 
-// a slot that was just created or deleted starts from clean session data
-void Aciduino::resetTrackSessionData(uint8_t track)
+// a type change keeps the user setup, but the old mute shape and control
+// mappings belong to the old track type
+void Aciduino::resetTrackSessionDataForTypeChange(uint8_t track)
 {
   if (track >= SEQ_MAX_TRACKS) {
     return;
   }
 
-  _generative_303[track] = GENERATIVE_303_DATA();
-  _generative_808[track] = GENERATIVE_808_DATA();
-  _track_output_setup[track].output = MIDI_OUTPUT;
-  _track_output_setup[track].channel = track;
-  _track_output_setup[track].port = 0;
-  _pattern_grid[track] = 0;
-  // new/deleted slots are muted on every pattern mute grid
+  // keep the track on/off bit, reset the type shaped part mask to unmuted
   for (uint8_t mp = 0; mp < 4; mp++) {
-    _mute_grid[mp].map |= (1 << track);
-    _mute_grid[mp].map_parts[track] = 0xFFFF;
+    _mute_grid[mp].map_parts[track] = 0;
   }
-  // global controls must not keep pointing at a slot that changed
+  // global controls must not keep pointing at a slot that changed type
   for (uint8_t i = 0; i < 16; i++) {
     if (_control_map_global[i].ctrl != -1 && _control_map_global[i].track == track) {
       _control_map_global[i].ctrl = -1;
@@ -849,64 +836,26 @@ void Aciduino::resetTrackSessionData(uint8_t track)
   }
 }
 
-uint8_t Aciduino::addTrack(uint8_t type)
+bool Aciduino::changeTrackType(uint8_t track, uint8_t type)
 {
-  uint8_t slot = aciduino.seq.createTrack(type);
-  if (slot == 0xFF) {
-    return 0xFF;
-  }
-
-  resetTrackSessionData(slot);
-  // the new list wins on every pattern load, even before a save
-  captureTrackLayout();
-  _layout_reset_mask |= (1u << slot);
-  fixSelectedTrack();
-  return slot;
-}
-
-bool Aciduino::deleteTrack(uint8_t track)
-{
-  if (!aciduino.seq.deleteTrack(track)) {
+  if (!aciduino.seq.changeTrackType(track, type)) {
     return false;
   }
 
-  resetTrackSessionData(track);
-  // the new list wins on every pattern load, even before a save
-  captureTrackLayout();
-  _layout_reset_mask |= (1u << track);
+  resetTrackSessionDataForTypeChange(track);
   if (_copy_track == track) {
     _copy_track = -1;
   }
-
-  if (track == _selected_track) {
-    // UI neighbor: previous active slot; the next one only when the deleted
-    // track was the first
-    uint8_t selected = track;
-    for (int8_t t = (int8_t)track - 1; t >= 0; t--) {
-      if (aciduino.seq.trackType((uint8_t)t) != SEQ_TRACK_NONE) {
-        selected = (uint8_t)t;
-        break;
-      }
-    }
-    if (selected == track) {
-      for (uint8_t t = track + 1; t < SEQ_MAX_TRACKS; t++) {
-        if (aciduino.seq.trackType(t) != SEQ_TRACK_NONE) {
-          selected = t;
-          break;
-        }
-      }
-    }
-    _selected_track = selected;
-  } else {
-    fixSelectedTrack();
-  }
+  // the new type/epoch must go with the session, not wait for a full save
+  captureTrackLayout();
+  writeTrackLayout();
   return true;
 }
 
 void Aciduino::writeTrackLayout()
 {
-  // an add/delete/replace was done since the last save: mark the slots so the
-  // stored patterns get sanitized to the new session layout
+  // a raw layout change still marks the affected slots for the next load;
+  // stored patterns are otherwise invalidated lazily by their epoch
   _layout_reset_mask |= layoutChanged();
 
   captureTrackLayout();
@@ -943,50 +892,6 @@ bool Aciduino::layoutRecordValid()
     }
   }
   return true;
-}
-
-// rewrite every stored pattern to the session layout: matching tracks keep
-// their notes, deleted/changed slots are dropped, new slots are empty
-void Aciduino::sanitizePatterns()
-{
-  uint16_t patterns = uCtrl.storage->isSdActive() ? getNumOfPatterns() : _eprrom_pattern_available;
-  uint16_t image_size = aciduino.seq.getPatternImageSize();
-
-  for (uint16_t p = 0; p < patterns; p++) {
-    uint32_t address = getPatternEppromAddress((uint8_t)p);
-    if (!uCtrl.storage->load((void*)&_pattern_scratch, image_size, address)) {
-      continue;
-    }
-
-    // slots touched by add/delete plus any slot whose stored type disagrees
-    uint16_t changed = _layout_reset_mask;
-    for (uint8_t t = 0; t < SEQ_MAX_TRACKS; t++) {
-      if (_pattern_scratch.tracks[t].type != _session_extras.track_layout.tracks[t].type) {
-        changed |= (1u << t);
-      }
-    }
-    if (changed == 0) {
-      continue;
-    }
-
-    aciduino.seq.applyLayoutToImage(&_pattern_scratch, _session_extras.track_layout.tracks, changed);
-    uCtrl.storage->save((void*)&_pattern_scratch, image_size, address);
-
-    // reset the mute grid entries of the slots whose track changed
-    MUTE_PATTERN mute[4];
-    uCtrl.storage->load((void*)mute, sizeof(mute), address + image_size);
-    for (uint8_t mp = 0; mp < 4; mp++) {
-      for (uint8_t t = 0; t < SEQ_MAX_TRACKS; t++) {
-        if (changed & (1u << t)) {
-          mute[mp].map |= (1 << t);
-          mute[mp].map_parts[t] = 0xFFFF;
-          _mute_grid[mp].map |= (1 << t);
-          _mute_grid[mp].map_parts[t] = 0xFFFF;
-        }
-      }
-    }
-    uCtrl.storage->save((void*)mute, sizeof(mute), address + image_size);
-  }
 }
 
 uint32_t Aciduino::getPatternEppromAddress(uint8_t pattern)
@@ -1063,10 +968,11 @@ void Aciduino::loadPattern(uint8_t pattern, int8_t track, int8_t to_track)
 
     // the session layout always wins over the stored pattern layout
     if (_layout_valid) {
-      // stored slots that disagree plus slots touched by an unsaved add/delete
+      // stored slots whose type or generation disagrees are dead
       uint16_t changed = _layout_reset_mask;
       for (uint8_t t = 0; t < SEQ_MAX_TRACKS; t++) {
-        if (img->tracks[t].type != _session_extras.track_layout.tracks[t].type) {
+        if (img->tracks[t].type != _session_extras.track_layout.tracks[t].type ||
+            img->tracks[t].epoch != _session_extras.track_layout.tracks[t].epoch) {
           changed |= (1u << t);
         }
       }
@@ -1132,13 +1038,8 @@ void Aciduino::savePattern(uint8_t pattern, int8_t track, int8_t from_track)
     return;
   }
 
-  // keep the session layout record in sync with the live track list, then
-  // propagate a changed layout to every stored pattern
+  // keep the session layout record in sync with the live track list
   writeTrackLayout();
-  if (_layout_reset_mask) {
-    sanitizePatterns();
-    _layout_reset_mask = 0;
-  }
 
   if (track != -1) {
     // save only a track pattern
@@ -1235,6 +1136,14 @@ bool Aciduino::pastePattern(uint8_t pattern, int8_t track)
     if (!aciduino.seq.saveTrackImageFrom(&_pattern_scratch, _copy_track, aciduino._track_image_buf)) {
       return false;
     }
+  }
+
+  // pasted data belongs to the target slot, so stamp its current generation
+  if (_layout_valid) {
+    SEQ_TRACK pasted;
+    memcpy(&pasted, aciduino._track_image_buf + 2, sizeof(pasted));
+    pasted.epoch = _session_extras.track_layout.tracks[track].epoch;
+    memcpy(aciduino._track_image_buf + 2, &pasted, sizeof(pasted));
   }
 
   if (paste_memory) {

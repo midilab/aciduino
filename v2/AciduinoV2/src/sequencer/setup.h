@@ -10,8 +10,8 @@
 //
 // Note based sequencer config (shared note pool, alloc once and forever)
 //
-// SEQ_MAX_TRACKS: compile-time track config slots. Tracks are created/deleted
-//                 at runtime from these slots (dynamic layout).
+// SEQ_MAX_TRACKS: compile-time track config slots. The session layout fills
+//                 the slots; the UI changes track types but does not delete.
 // SEQ_MAX_NOTES:  total notes shared by ALL tracks. Memory is measured per
 //                 note(3 bytes), not per step: a track only costs the notes
 //                 it actually holds.
@@ -52,8 +52,6 @@
 
 //
 // Default layout counts(see NoteSequencer::init).
-// Tracks can be created/deleted at runtime in any slot order; the UI works
-// from the live track list, not from these positions.
 //
 #define TRACK_NUMBER_303        4
 #define TRACK_NUMBER_808        2

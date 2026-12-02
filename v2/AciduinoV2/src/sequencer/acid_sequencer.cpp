@@ -297,6 +297,11 @@ bool AcidSequencerClass::deleteTrack(uint8_t track)
   return _seq.deleteTrack(track);
 }
 
+bool AcidSequencerClass::changeTrackType(uint8_t track, uint8_t type)
+{
+  return _seq.changeTrackType(track, (SEQ_TRACK_TYPE)type);
+}
+
 uint8_t AcidSequencerClass::trackType(uint8_t track)
 {
   return (uint8_t)_seq.trackType(track);

@@ -104,8 +104,10 @@ typedef struct
   SEQ_PART parts[PARTS_808];
   // pad: AVR aligns to 1 byte, ARM/x86 to 2, so without it the same struct
   // is 23 bytes on avr-gcc and 24 on arm-gcc. A stored image must have one
-  // stride on every board(SD card moves between them).
-  uint8_t  reserved;
+  // stride on every board(SD card moves between them). The byte doubles as
+  // the track generation: stored notes are dead when it disagrees with the
+  // session layout, so a type change never has to rewrite every pattern.
+  uint8_t  epoch;
 } SEQ_TRACK;
 
 // the whole sequencer state is one contiguous image: save/load it as a block
@@ -156,6 +158,7 @@ class NoteSequencer
     //
     uint8_t createTrack(SEQ_TRACK_TYPE type);   // slot index or 0xFF
     bool    deleteTrack(uint8_t track);
+    bool    changeTrackType(uint8_t track, SEQ_TRACK_TYPE type);
     SEQ_TRACK_TYPE trackType(uint8_t track);
     uint8_t trackCount();
     void    initTrack(uint8_t track);          // factory state, keeps type

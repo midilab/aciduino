@@ -1,4 +1,4 @@
-// SYS page 2 track management: delete the selected track or create a new one.
+// SYS page 2 track management: change the selected track type.
 // The confirm screen is a blocking modal, same event handling style as the
 // sdcard format dialog at boot.
 
@@ -6,10 +6,12 @@ struct TrackTypeSelector : PageComponent {
 
   uint8_t index = 0;
 
-  TrackTypeSelector() {
+  explicit TrackTypeSelector(uint8_t type = SEQ_TRACK_303) {
     // full row and 2 lines high(one line of padding above it in the dialog)
     line_size = 2;
     grid_size = 2;
+    if (type == SEQ_TRACK_808) index = 1;
+    else if (type == SEQ_TRACK_POLY) index = 2;
   }
 
   const char * label() {
@@ -35,55 +37,45 @@ struct TrackTypeSelector : PageComponent {
 
 struct TrackManagement : PageComponent {
 
-  // 0 = delete, 1 = new
-  uint8_t action = 0;
-
   TrackManagement() {
     grid_size = 2;
   }
 
   void view() {
-    genericOptionView("track mngmt", String(action == 0 ? "delete" : "new"), line, col, selected, true);
+    genericOptionView("track mngmt", String("change type"), line, col, selected, true);
     setF1("");
     setF2("confirm");
   }
 
-  void change(int16_t data) {
-    action = parseData(data, 0, 1, action);
-  }
-
   void function2() {
-    if (action == 0) {
-      if (confirm("are you sure you want", "to delete this track?", nullptr)) {
-        uint8_t track = aciduino.getSelectedTrack();
-        if (aciduino.deleteTrack(track)) {
-          midiControllerComponent.resetTrack(track);
-        }
+    // a type change clears notes and writes session metadata, never do it
+    // while the clock is running
+    if (aciduino.isPlaying()) {
+      if (!confirm("sequencer is playing", "it will stop. continue?", nullptr)) {
+        return;
       }
+      aciduino.stop();
+    }
+
+    uint8_t track = aciduino.getSelectedTrack();
+    uint8_t type = aciduino.seq.trackType(track);
+    if (type == SEQ_TRACK_NONE) {
       return;
     }
 
-    uint8_t type = SEQ_TRACK_303;
-    if (!confirm("are you sure you want", "to create a new track?", &type)) {
+    if (!confirm("are you sure you want", "to change this track type?", &type)) {
       return;
     }
-    uint8_t slot = aciduino.addTrack(type);
-    if (slot == 0xFF) {
-      uCtrl.oled->clearDisplay();
-      uCtrl.oled->print("no free slot", 4, 1);
-      uCtrl.oled->refreshDisplay();
-      delay(800);
-      return;
+    if (aciduino.changeTrackType(track, type)) {
+      midiControllerComponent.resetTrack(track);
     }
-    midiControllerComponent.resetTrack(slot);
-    aciduino.setSelectedTrack(slot);
   }
 
   // blocking yes/no modal. type != nullptr shows the 303/808/POLY selector,
   // changed by the same inc/dec schema the page components use(also accepts
   // the nav pot and the secondary encoder ports when the build has them).
   bool confirm(const char *line1, const char *line2, uint8_t *type) {
-    TrackTypeSelector selector;
+    TrackTypeSelector selector(type != nullptr ? *type : SEQ_TRACK_303);
     selector.line = 5;
     selector.col = 1;
     selector.selected = true;

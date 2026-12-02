@@ -149,10 +149,9 @@ public:
   void saveMuteGrid(uint8_t pattern);
   void copyPattern(uint8_t pattern, int8_t track = -1);
   bool pastePattern(uint8_t pattern, int8_t track = -1);
-  // dynamic track list: these wrappers keep the session layout and the stored
-  // pattern data in sync(use them instead of seq.createTrack/deleteTrack)
-  uint8_t addTrack(uint8_t type);
-  bool deleteTrack(uint8_t track);
+  // change one track type: keeps the session layout current and lazily
+  // invalidates the old notes in every stored pattern(see SEQ_TRACK.epoch)
+  bool changeTrackType(uint8_t track, uint8_t type);
   // sdcard grows patterns on demand: one pending empty slot past the last saved pattern
   bool hasPendingPatternSlot();
 
@@ -240,9 +239,8 @@ private:
   void writeTrackLayout();
   uint16_t layoutChanged();
   void syncTrackLayout();
-  void resetTrackSessionData(uint8_t track);
+  void resetTrackSessionDataForTypeChange(uint8_t track);
   bool layoutRecordValid();
-  void sanitizePatterns();
   void loadDefaultPattern(int8_t track = -1);
   uint32_t getPatternEppromAddress(uint8_t pattern);
   bool checkEppromDataLayoutChange();

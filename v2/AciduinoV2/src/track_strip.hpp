@@ -64,8 +64,8 @@ struct TrackStrip
   uint8_t section = TRACK_STRIP_NOTE;
   uint8_t selected_step = 0;      // shared step cursor: step section + step record
   uint8_t bar_window = 0;         // step section: first of the 16 steps shown
-  uint8_t note_base = 36;         // 303/poly: note of pad 1
-  uint8_t part_selected = 0;      // 808: last part triggered on the note section
+  uint8_t note_base = 36;         // mono/poly: note of pad 1
+  uint8_t part_selected = 0;      // drum: last part triggered on the note section
   uint8_t mute_mode = TRACK_STRIP_MUTE_TRACKS;
   uint8_t pattern_window = 0;     // pattern section: first of the 16 patterns shown
   // one bit per pad: 16 pads need 16 bits, an 8 bit mask drops pads 9-16
@@ -267,8 +267,8 @@ inline void TrackStrip::decInc(int8_t dir)
     }
 
     case TRACK_STRIP_MUTE:
-      // 808: swap the 16 pads between global track mute and part mute
-      if (type != SEQ_TRACK_808) return;
+      // drum: swap the 16 pads between global track mute and part mute
+      if (type != SEQ_TRACK_DRUM) return;
       mute_mode = dir < 0 ? TRACK_STRIP_MUTE_TRACKS : TRACK_STRIP_MUTE_PARTS;
       break;
 
@@ -291,7 +291,7 @@ inline uint8_t TrackStrip::moveLeds()
   switch (section) {
     case TRACK_STRIP_NOTE:
       if (type == SEQ_TRACK_NONE) return 0;
-      if (type == SEQ_TRACK_808) {
+      if (type == SEQ_TRACK_DRUM) {
         uint8_t note = aciduino.seq.getPartNote(sel, part_selected);
         return (note == 0 ? 1 : 0) | (note >= 127 ? 2 : 0);
       }
@@ -306,7 +306,7 @@ inline uint8_t TrackStrip::moveLeds()
     }
 
     case TRACK_STRIP_MUTE:
-      if (type != SEQ_TRACK_808) return 3;
+      if (type != SEQ_TRACK_DRUM) return 3;
       return mute_mode == TRACK_STRIP_MUTE_TRACKS ? 1 : 2;
 
     case TRACK_STRIP_PATTERN: {
@@ -328,11 +328,11 @@ inline void TrackStrip::keyOn(uint8_t number)
   if (type == SEQ_TRACK_NONE) return;
   if (keys_active & (1 << number)) return;
 
-  bool is_808 = type == SEQ_TRACK_808;
+  bool is_drum = type == SEQ_TRACK_DRUM;
   uint8_t note;
 
-  if (is_808) {
-    if (number >= PARTS_808) return;
+  if (is_drum) {
+    if (number >= PARTS_DRUM) return;
     // the triggered part becomes the selected element(encoder transposes it)
     aciduino.seq.setTrackVoice(sel, number);
     part_selected = number;
@@ -346,13 +346,13 @@ inline void TrackStrip::keyOn(uint8_t number)
   keys_active |= 1 << number;
   keys_note[number] = note;
 
-  aciduino.seq.input(sel, NOTE_ON, note, is_808 ? NOTE_VELOCITY_808 : NOTE_VELOCITY_303);
+  aciduino.seq.input(sel, NOTE_ON, note, is_drum ? NOTE_VELOCITY_DRUM : NOTE_VELOCITY_MONO);
 
   // step record: write on the shared cursor and advance it
   if (aciduino.seq.getRecStatus() && aciduino.seq.getRecMode() == STEP && !aciduino.isPlaying()) {
     uint16_t size = aciduino.seq.getTrackLength(sel);
     if (size != 0 && selected_step >= size) selected_step = size - 1;
-    aciduino.seq.noteOnAtStep(sel, selected_step, note, 0, is_808 || aciduino.seq.isPoly(sel));
+    aciduino.seq.noteOnAtStep(sel, selected_step, note, 0, is_drum || aciduino.seq.isPoly(sel));
     advanceStep();
   }
 }
@@ -383,11 +383,11 @@ inline void TrackStrip::noteOut(uint8_t msg_type, uint8_t note, uint8_t, uint8_t
   if (trk != track()) return;
 
   int8_t bit;
-  if (aciduino.seq.trackType(trk) == SEQ_TRACK_808) {
-    // 808: one led per drum element
+  if (aciduino.seq.trackType(trk) == SEQ_TRACK_DRUM) {
+    // drum: one led per drum element
     bit = aciduino.seq.getTrackVoiceByNote(trk, note);
   } else {
-    // 303/poly: only notes inside the pad octave light a led
+    // mono/poly: only notes inside the pad octave light a led
     bit = (int16_t)note - note_base;
     if (bit < 0 || bit >= 16) return;
   }
@@ -419,7 +419,7 @@ inline void TrackStrip::writeNoteLeds(uint8_t interrupted)
   // a mask from another track is stale, dropped on its next note
   uint16_t mask = keys_active | (gate_track == sel ? gate_active : 0);
   for (uint8_t i=0; i < 16; i++) {
-    bool playable = type != SEQ_TRACK_NONE && !(type == SEQ_TRACK_808 && i >= PARTS_808);
+    bool playable = type != SEQ_TRACK_NONE && !(type == SEQ_TRACK_DRUM && i >= PARTS_DRUM);
     bool on = playable && (mask & (1 << i));
     uCtrl.dout->write(TRACK_STRIP_LED_BASE + 8 + i, on ? HIGH : LOW, interrupted);
   }
@@ -438,14 +438,14 @@ inline void TrackStrip::noteChange(int8_t dir)
   uint8_t type = aciduino.seq.trackType(sel);
   if (type == SEQ_TRACK_NONE) return;
 
-  if (type == SEQ_TRACK_808) {
+  if (type == SEQ_TRACK_DRUM) {
     // transpose the last triggered part one semitone
-    if (part_selected >= PARTS_808) return;
+    if (part_selected >= PARTS_DRUM) return;
     aciduino.seq.setTrackVoice(sel, part_selected);
     int16_t note = (int16_t)aciduino.seq.getTrackVoiceConfig(sel) + dir;
     if (note < 0 || note > 127) return;
     aciduino.seq.setTrackVoiceConfig(sel, note);
-    aciduino.sendNote(note, aciduino.getTrackOutputParam(TRACK_CHANNEL), aciduino.getTrackOutputParam(TRACK_PORT), NOTE_VELOCITY_808);
+    aciduino.sendNote(note, aciduino.getTrackOutputParam(TRACK_CHANNEL), aciduino.getTrackOutputParam(TRACK_PORT), NOTE_VELOCITY_DRUM);
     aciduino.sendNote(note, aciduino.getTrackOutputParam(TRACK_CHANNEL), aciduino.getTrackOutputParam(TRACK_PORT), 0);
     return;
   }
@@ -473,8 +473,8 @@ inline void TrackStrip::mutePad(uint8_t number)
 {
   uint8_t sel = track();
 
-  if (mute_mode == TRACK_STRIP_MUTE_PARTS && aciduino.seq.trackType(sel) == SEQ_TRACK_808) {
-    if (number >= PARTS_808) return;
+  if (mute_mode == TRACK_STRIP_MUTE_PARTS && aciduino.seq.trackType(sel) == SEQ_TRACK_DRUM) {
+    if (number >= PARTS_DRUM) return;
     bool muted = aciduino.seq.getMute(sel, number);
     aciduino.seq.setMute(sel, number, !muted);
     aciduino.setMuteGridState(aciduino.getMutePattern(), muted ? 1 : 0, sel, number);
@@ -484,8 +484,8 @@ inline void TrackStrip::mutePad(uint8_t number)
   if (number >= SEQ_MAX_TRACKS || aciduino.seq.trackType(number) == SEQ_TRACK_NONE) return;
   bool muted = aciduino.seq.getMute(number);
   aciduino.seq.setMute(number, !muted);
-  // 808 track mute is independent from the per part mute grid
-  if (!aciduino.seq.is808(number)) {
+  // drum track mute is independent from the per part mute grid
+  if (!aciduino.seq.isDrum(number)) {
     aciduino.setMuteGridState(aciduino.getMutePattern(), muted ? 1 : 0, number);
   }
 }
@@ -577,10 +577,10 @@ inline void TrackStrip::render()
     }
 
     case TRACK_STRIP_MUTE:
-      if (mute_mode == TRACK_STRIP_MUTE_PARTS && type == SEQ_TRACK_808) {
+      if (mute_mode == TRACK_STRIP_MUTE_PARTS && type == SEQ_TRACK_DRUM) {
         for (uint8_t i=0; i < 16; i++) {
           // led on = unmuted(plays), blinking = muted, same as the mute page
-          bool on = i < PARTS_808 && (aciduino.seq.getMute(sel, i) ? blink : true);
+          bool on = i < PARTS_DRUM && (aciduino.seq.getMute(sel, i) ? blink : true);
           uCtrl.dout->write(led + i, on ? HIGH : LOW);
         }
       } else {

@@ -35,20 +35,20 @@ AcidSequencerClass::AcidSequencerClass()
   _self = this;
   _out = nullptr;
 
-  // default layout: 2x 303 tracks, 1x poly track, 1x 808 track
+  // default layout: 2x mono tracks, 1x poly track, 1x drum track
   _seq.init();
 
-  // 303 harmonizer runs on note out, transparent for the other track types
+  // mono harmonizer runs on note out, transparent for the other track types
   _seq.setNoteHook(noteHook);
 }
 
-// 303 harmonizer: same transform the old engines applied at read time
+// mono harmonizer: same transform the old engines applied at read time
 uint8_t AcidSequencerClass::noteHook(uint8_t note, uint8_t track)
 {
   if (_self == nullptr) {
     return note;
   }
-  if (_self->_seq.trackType(track) == SEQ_TRACK_303) {
+  if (_self->_seq.trackType(track) == SEQ_TRACK_MONO) {
     uint8_t tune = _self->_seq.getTune(track);
     if (tune > 0) {
       return (uint8_t)(Harmonizer.harmonizer(note) + (tune - 1));
@@ -116,8 +116,8 @@ void AcidSequencerClass::input(uint8_t track, uint8_t msg, uint8_t data1, uint8_
 
   // pass message thru for live play on selected track
   if (msg == NOTE_ON) {
-    // check for accent(303 only accepts the top velocity, others the base one up)
-    if (data2 >= ((type == SEQ_TRACK_303) ? ACCENT_VELOCITY_303 : NOTE_VELOCITY_808)) {
+    // check for accent(mono only accepts the top velocity, others the base one up)
+    if (data2 >= ((type == SEQ_TRACK_MONO) ? ACCENT_VELOCITY_MONO : NOTE_VELOCITY_DRUM)) {
       accent = true;
     }
 
@@ -179,7 +179,7 @@ void AcidSequencerClass::input(uint8_t track, uint8_t msg, uint8_t data1, uint8_
   if (msg == NOTE_ON) {
     bool stored = false;
 
-    if (type == SEQ_TRACK_808) {
+    if (type == SEQ_TRACK_DRUM) {
       // check wich part we should record
       int8_t part = _seq.partByNote(track, data1);
       if (part >= 0) {
@@ -190,7 +190,7 @@ void AcidSequencerClass::input(uint8_t track, uint8_t msg, uint8_t data1, uint8_
       // chord: accumulate notes, dedupe the same note on the same step
       stored = _seq.upsertNoteOn(track, step, data1, accent ? SEQ_EV_ACCENT : 0, true);
     } else {
-      // 303 mono: replace the note of this step, keep slide/tie
+      // mono: replace the note of this step, keep slide/tie
       stored = _seq.upsertNoteOn(track, step, data1, accent ? SEQ_EV_ACCENT : 0, false);
     }
 
@@ -312,14 +312,14 @@ uint8_t AcidSequencerClass::getTrackNumber()
   return _seq.trackCount();
 }
 
-bool AcidSequencerClass::is303(uint8_t track)
+bool AcidSequencerClass::isMono(uint8_t track)
 {
-  return _seq.trackType(track) == SEQ_TRACK_303;
+  return _seq.trackType(track) == SEQ_TRACK_MONO;
 }
 
-bool AcidSequencerClass::is808(uint8_t track)
+bool AcidSequencerClass::isDrum(uint8_t track)
 {
-  return _seq.trackType(track) == SEQ_TRACK_808;
+  return _seq.trackType(track) == SEQ_TRACK_DRUM;
 }
 
 bool AcidSequencerClass::isPoly(uint8_t track)
@@ -343,7 +343,7 @@ uint16_t AcidSequencerClass::getNotesFree()
 
 void AcidSequencerClass::rest(uint8_t track, uint8_t step, bool state)
 {
-  if (is808(track)) {
+  if (isDrum(track)) {
     // part targeted: step data of the selected part
     _seq.setRestAtStep(track, step, state, _seq.partNote(track, _voice), _seq.partNote(track, _voice));
   } else {
@@ -353,7 +353,7 @@ void AcidSequencerClass::rest(uint8_t track, uint8_t step, bool state)
 
 bool AcidSequencerClass::stepOn(uint8_t track, uint8_t step)
 {
-  if (is808(track)) {
+  if (isDrum(track)) {
     return _seq.hasNoteAtStep(track, step, _seq.partNote(track, _voice));
   }
   return _seq.hasNoteAtStep(track, step, 0xFF);
@@ -361,7 +361,7 @@ bool AcidSequencerClass::stepOn(uint8_t track, uint8_t step)
 
 void AcidSequencerClass::setStepData(uint8_t track, uint8_t step, uint8_t data)
 {
-  if (is808(track)) {
+  if (isDrum(track)) {
     // legacy behavior: editing the step note reconfigures the whole part pitch
     setTrackVoiceConfig(track, data);
   } else {
@@ -371,7 +371,7 @@ void AcidSequencerClass::setStepData(uint8_t track, uint8_t step, uint8_t data)
 
 uint8_t AcidSequencerClass::getStepData(uint8_t track, uint8_t step)
 {
-  if (is808(track)) {
+  if (isDrum(track)) {
     // harmonizer on?
     return _seq.partNote(track, _voice);
   }
@@ -383,7 +383,7 @@ uint8_t AcidSequencerClass::getStepData(uint8_t track, uint8_t step)
   }
 
   // harmonizer on?
-  if (is303(track) && _seq.getTune(track) > 0) {
+  if (isMono(track) && _seq.getTune(track) > 0) {
     return (uint8_t)(Harmonizer.harmonizer(note) + (_seq.getTune(track) - 1));
   }
 
@@ -392,7 +392,7 @@ uint8_t AcidSequencerClass::getStepData(uint8_t track, uint8_t step)
 
 bool AcidSequencerClass::accentOn(uint8_t track, uint8_t step)
 {
-  if (is808(track)) {
+  if (isDrum(track)) {
     return (_seq.flagsAtStep(track, step, _seq.partNote(track, _voice)) & SEQ_EV_ACCENT) != 0;
   }
   return (_seq.flagsAtStep(track, step, 0xFF) & SEQ_EV_ACCENT) != 0;
@@ -400,7 +400,7 @@ bool AcidSequencerClass::accentOn(uint8_t track, uint8_t step)
 
 void AcidSequencerClass::setAccent(uint8_t track, uint8_t step, bool state)
 {
-  if (is808(track)) {
+  if (isDrum(track)) {
     _seq.setFlagAtStep(track, step, SEQ_EV_ACCENT, state, _seq.partNote(track, _voice), _seq.partNote(track, _voice));
   } else {
     _seq.setFlagAtStep(track, step, SEQ_EV_ACCENT, state, _seq.getLastNote(track));
@@ -409,21 +409,21 @@ void AcidSequencerClass::setAccent(uint8_t track, uint8_t step, bool state)
 
 void AcidSequencerClass::setSlide(uint8_t track, uint8_t step, bool state)
 {
-  if (is303(track) || isPoly(track)) {
+  if (isMono(track) || isPoly(track)) {
     _seq.setFlagAtStep(track, step, SEQ_EV_SLIDE, state, _seq.getLastNote(track));
   }
 }
 
 void AcidSequencerClass::setTie(uint8_t track, uint8_t step, bool state)
 {
-  if (is303(track) || isPoly(track)) {
+  if (isMono(track) || isPoly(track)) {
     _seq.setFlagAtStep(track, step, SEQ_EV_TIE, state, _seq.getLastNote(track));
   }
 }
 
 bool AcidSequencerClass::slideOn(uint8_t track, uint8_t step)
 {
-  if (is303(track) || isPoly(track)) {
+  if (isMono(track) || isPoly(track)) {
     return (_seq.flagsAtStep(track, step, 0xFF) & SEQ_EV_SLIDE) != 0;
   }
   return false;
@@ -431,7 +431,7 @@ bool AcidSequencerClass::slideOn(uint8_t track, uint8_t step)
 
 bool AcidSequencerClass::tieOn(uint8_t track, uint8_t step)
 {
-  if (is303(track) || isPoly(track)) {
+  if (isMono(track) || isPoly(track)) {
     return (_seq.flagsAtStep(track, step, 0xFF) & SEQ_EV_TIE) != 0;
   }
   return false;
@@ -469,7 +469,7 @@ int8_t AcidSequencerClass::getShiftPos(uint8_t track)
 
 void AcidSequencerClass::clearTrack(uint8_t track)
 {
-  if (is808(track)) {
+  if (isDrum(track)) {
     // legacy: clear the selected part only
     _seq.clearPartNotes(track, _voice);
   } else {
@@ -495,7 +495,7 @@ uint8_t AcidSequencerClass::getMute(uint8_t track)
 }
 
 //
-// 303/poly specific
+// mono/poly specific
 //
 
 uint8_t AcidSequencerClass::getTune(uint8_t track)
@@ -561,12 +561,12 @@ const char * AcidSequencerClass::getNoteString(uint8_t note)
 }
 
 //
-// 808 specific(parts/voices)
+// drum specific(parts/voices)
 //
 
 void AcidSequencerClass::setRoll(uint8_t track, uint8_t step, bool state)
 {
-  if (is808(track)) {
+  if (isDrum(track)) {
     _seq.setFlagAtStep(track, step, SEQ_EV_ROLL, state, _seq.partNote(track, _voice), _seq.partNote(track, _voice));
   }
 }
@@ -583,7 +583,7 @@ uint8_t AcidSequencerClass::getRollType(uint8_t track)
 
 bool AcidSequencerClass::rollOn(uint8_t track, uint8_t step)
 {
-  if (is808(track)) {
+  if (isDrum(track)) {
     return (_seq.flagsAtStep(track, step, _seq.partNote(track, _voice)) & SEQ_EV_ROLL) != 0;
   }
   return false;
@@ -591,7 +591,7 @@ bool AcidSequencerClass::rollOn(uint8_t track, uint8_t step)
 
 void AcidSequencerClass::setTrackVoice(uint8_t track, uint8_t voice)
 {
-  if (voice < PARTS_808) {
+  if (voice < PARTS_DRUM) {
     _voice = voice;
   }
 }

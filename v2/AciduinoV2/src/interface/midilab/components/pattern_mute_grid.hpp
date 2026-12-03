@@ -5,7 +5,7 @@ struct MutePatternControl : PageComponent {
     // mute automation pattern style driven
     // 4x16 grid style:
     // last 4 grids are mute automation clip change/status
-    // 12 grids are for mute elements(on 808 max 12, for 303 1 big mute slot)
+    // 12 grids are for mute elements(on drum max 12, for mono 1 big mute slot)
     // f1 = << (...)
     // f2 = >> (...)
     // this will be extended in the future to allow more patterns to be used, 4 for now!
@@ -13,9 +13,9 @@ struct MutePatternControl : PageComponent {
     uint8_t selected_pattern = 0;
     uint8_t selected_mute_chn = 0;
     uint8_t element_index = 0;
-    // live mute elements: one per non-808 track, one per 808 part
-    uint8_t element_track[SEQ_MAX_TRACKS * PARTS_808];
-    uint8_t element_voice[SEQ_MAX_TRACKS * PARTS_808];
+    // live mute elements: one per non-drum track, one per drum part
+    uint8_t element_track[SEQ_MAX_TRACKS * PARTS_DRUM];
+    uint8_t element_voice[SEQ_MAX_TRACKS * PARTS_DRUM];
     uint8_t element_count = 0;
     const uint8_t max_elements_per_grid = 11;
     const uint8_t block_size = ceil(86.00 / max_elements_per_grid);
@@ -37,8 +37,8 @@ struct MutePatternControl : PageComponent {
         if (aciduino.seq.trackType(t) == SEQ_TRACK_NONE) {
           continue;
         }
-        if (aciduino.seq.is808(t)) {
-          for (uint8_t v=0; v < PARTS_808; v++) {
+        if (aciduino.seq.isDrum(t)) {
+          for (uint8_t v=0; v < PARTS_DRUM; v++) {
             element_track[element_count] = t;
             element_voice[element_count] = v;
             ++element_count;
@@ -91,16 +91,16 @@ struct MutePatternControl : PageComponent {
       uint8_t track = element_track[idx];
       uint8_t voice = element_voice[idx];
       aciduino.setSelectedTrack(track);
-      if (aciduino.seq.is808(track)) {
+      if (aciduino.seq.isDrum(track)) {
         aciduino.seq.setTrackVoice(track, voice);
       }
     }
     
     void view() {
       buildElements();
-      // follow the selected track(and 808 part), also after a track is deleted
+      // follow the selected track(and drum part), also after a track is deleted
       uint8_t selected_track = aciduino.getSelectedTrack();
-      uint8_t selected_voice = aciduino.seq.is808(selected_track) ? aciduino.seq.getTrackVoice(selected_track) : 0;
+      uint8_t selected_voice = aciduino.seq.isDrum(selected_track) ? aciduino.seq.getTrackVoice(selected_track) : 0;
       for (uint8_t i=0; i < element_count; i++) {
         if (element_track[i] == selected_track && element_voice[i] == selected_voice) {
           focusElement(i);
@@ -134,7 +134,7 @@ struct MutePatternControl : PageComponent {
       }
 
       // track info
-      if (aciduino.seq.is808(aciduino.getSelectedTrack())) {
+      if (aciduino.seq.isDrum(aciduino.getSelectedTrack())) {
         uCtrl.oled->print(aciduino.seq.getTrackVoiceName(aciduino.getSelectedTrack(), aciduino.seq.getTrackVoice(aciduino.getSelectedTrack())), line+4, 1);
       } else if (aciduino.seq.isPoly(aciduino.getSelectedTrack())) {
         uCtrl.oled->print(trackTypeLabel(aciduino.getSelectedTrack()), line+4, 1);
@@ -221,8 +221,8 @@ struct MutePatternControl : PageComponent {
         if (aciduino.seq.trackType(i) == SEQ_TRACK_NONE) {
           continue;
         }
-        if (aciduino.seq.is808(i)) {
-          for (uint8_t j=0; j < VOICE_MAX_SIZE_808; j++) {
+        if (aciduino.seq.isDrum(i)) {
+          for (uint8_t j=0; j < VOICE_MAX_SIZE_DRUM; j++) {
             aciduino.seq.setMute(i, j, !aciduino.getMuteGridState(pattern, i, j));
           }
         } else {
@@ -233,7 +233,7 @@ struct MutePatternControl : PageComponent {
 
     void updateCurrentMuteState(uint8_t track, uint8_t voice = 0)
     {
-      if (aciduino.seq.is808(track)) {
+      if (aciduino.seq.isDrum(track)) {
         if (aciduino.seq.getMute(track, aciduino.seq.getTrackVoice(track))) {
           aciduino.setMuteGridState(aciduino.getMutePattern(), 0, track, voice);
         } else {
@@ -251,8 +251,8 @@ struct MutePatternControl : PageComponent {
     // a live track mute is also captured by the active mute pattern
     void syncTrackMute(uint8_t track)
     {
-      // 808 track mute is independent from the per part mute grid
-      if (aciduino.seq.is808(track)) {
+      // drum track mute is independent from the per part mute grid
+      if (aciduino.seq.isDrum(track)) {
         return;
       }
       aciduino.setMuteGridState(aciduino.getMutePattern(), !aciduino.seq.getMute(track), track);

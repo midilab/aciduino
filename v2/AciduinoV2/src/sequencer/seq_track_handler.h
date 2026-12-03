@@ -56,7 +56,7 @@ class SeqTrackHandler
     // track type id, must match this handler table slot
     virtual uint8_t type() const = 0;
 
-    // type defaults on track create/init(length, 808 parts, roll type)
+    // type defaults on track create/init(length, drum parts, roll type)
     virtual void resetTrack(SEQ_TRACK &tr) const = 0;
 
     // flag processing for one fired event, note is after hook and transpose
@@ -85,11 +85,11 @@ class SeqTrackHandler
     }
 };
 
-// 303/poly shared gate: tie lookahead, slide overlap, shuffle
+// mono/poly shared gate: tie lookahead, slide overlap, shuffle
 void seq_acid_gate(NoteSequencer &seq, uint8_t track, uint16_t pos,
                    const SEQ_EVENT &ev, int8_t shuffle_len, SEQ_PLAY &out);
 
-// 303/poly shared play behavior
+// mono/poly shared play behavior
 class SeqAcidHandler : public SeqTrackHandler
 {
   public:

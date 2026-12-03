@@ -8,11 +8,11 @@
  */
 
 #include "seq_track_handler.h"
-#include "handler_303.h"
-#include "handler_808.h"
+#include "handler_mono.h"
+#include "handler_drum.h"
 #include "handler_poly.h"
 
-// note length from gate + tie/slide lookahead + shuffle(303/poly)
+// note length from gate + tie/slide lookahead + shuffle(mono/poly)
 void seq_acid_gate(NoteSequencer &seq, uint8_t track, uint16_t pos,
                    const SEQ_EVENT &e, int8_t shuffle_len, SEQ_PLAY &out)
 {
@@ -78,13 +78,13 @@ void SeqAcidHandler::play(NoteSequencer &seq, uint8_t track, uint16_t pos,
 //
 // handler table: add a new type by adding its instance and slot here
 //
-static const SeqHandler303  _handler_303;
-static const SeqHandler808  _handler_808;
+static const SeqHandlerMono  _handler_mono;
+static const SeqHandlerDrum  _handler_drum;
 static const SeqHandlerPoly _handler_poly;
 
 const SeqTrackHandler * const SEQ_HANDLER_TABLE[SEQ_TRACK_COUNT] = {
   nullptr,        // SEQ_TRACK_NONE
-  &_handler_303,  // SEQ_TRACK_303
-  &_handler_808,  // SEQ_TRACK_808
+  &_handler_mono,  // SEQ_TRACK_MONO
+  &_handler_drum,  // SEQ_TRACK_DRUM
   &_handler_poly  // SEQ_TRACK_POLY
 };

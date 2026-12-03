@@ -1,7 +1,7 @@
 /*!
- *  @file       handler_808.cpp
+ *  @file       handler_drum.cpp
  *  Project     Acid Sequencer
- *  @brief      TR808 track handler: parts, part mute mask, roll and generator
+ *  @brief      Drum track handler: parts, part mute mask, roll and generator
  *  @version    1.0.0
  *  @author     Romulo Silva
  *  @license    MIT - (c) 2026 - Romulo Silva - contact@midilab.co
@@ -9,35 +9,35 @@
 
 #include <math.h>
 
-#include "handler_808.h"
+#include "handler_drum.h"
 #include "bjorklund.h"
 
-// default 808 part setup (general midi drum map)
-static const uint8_t _default_part_notes_808[PARTS_808] = {
+// default drum part setup (general midi drum map)
+static const uint8_t _default_part_notes_drum[PARTS_DRUM] = {
   36, 38, 41, 45, 48, 37, 39, 51, 49, 46, 42
 };
 
-const char _part_names_808[PARTS_808][MAX_PART_NAME_CHARS] = {
+const char _part_names_drum[PARTS_DRUM][MAX_PART_NAME_CHARS] = {
   "bd", "sd", "lt", "mt", "ht", "rs", "cp", "cb", "cy", "oh", "ch"
 };
 
-uint8_t SeqHandler808::type() const
+uint8_t SeqHandlerDrum::type() const
 {
-  return SEQ_TRACK_808;
+  return SEQ_TRACK_DRUM;
 }
 
-void SeqHandler808::resetTrack(SEQ_TRACK &tr) const
+void SeqHandlerDrum::resetTrack(SEQ_TRACK &tr) const
 {
-  tr.length = STEP_DEFAULT_LENGTH_808;
+  tr.length = STEP_DEFAULT_LENGTH_DRUM;
   tr.roll_type = SUB_STEP_1;
 
-  for (uint8_t p = 0; p < PARTS_808; p++) {
-    tr.parts[p].note = _default_part_notes_808[p];
+  for (uint8_t p = 0; p < PARTS_DRUM; p++) {
+    tr.parts[p].note = _default_part_notes_drum[p];
     tr.parts[p].mute = 0;
   }
 }
 
-void SeqHandler808::play(NoteSequencer &seq, uint8_t track, uint16_t pos,
+void SeqHandlerDrum::play(NoteSequencer &seq, uint8_t track, uint16_t pos,
                          uint8_t note, int8_t shuffle_len, SEQ_PLAY &out) const
 {
   (void)shuffle_len;
@@ -58,7 +58,7 @@ void SeqHandler808::play(NoteSequencer &seq, uint8_t track, uint16_t pos,
   out.note = note;
 }
 
-void SeqHandler808::onPulse(NoteSequencer &seq, uint8_t track,
+void SeqHandlerDrum::onPulse(NoteSequencer &seq, uint8_t track,
                             const SEQ_ACTIVE &active, SEQ_PULSE &out) const
 {
   (void)active;
@@ -79,10 +79,10 @@ void SeqHandler808::onPulse(NoteSequencer &seq, uint8_t track,
   }
 }
 
-void SeqHandler808::generate(NoteSequencer &seq, uint8_t track, uint8_t voice,
+void SeqHandlerDrum::generate(NoteSequencer &seq, uint8_t track, uint8_t voice,
                              const uint8_t *params) const
 {
-  if (params == nullptr || seq.trackType(track) != SEQ_TRACK_808 || voice >= PARTS_808) {
+  if (params == nullptr || seq.trackType(track) != SEQ_TRACK_DRUM || voice >= PARTS_DRUM) {
     return;
   }
 

@@ -7,7 +7,7 @@ struct VoiceSelect : PageComponent {
     void change(int16_t data) {
       //clearStackNote(aciduino.getSelectedTrack());
       // create a getter for track voice size
-      data = parseData(data, 0, VOICE_MAX_SIZE_808-1, aciduino.seq.getTrackVoice(aciduino.getSelectedTrack()));
+      data = parseData(data, 0, VOICE_MAX_SIZE_DRUM-1, aciduino.seq.getTrackVoice(aciduino.getSelectedTrack()));
       aciduino.seq.setTrackVoice(aciduino.getSelectedTrack(), data);
     }
     

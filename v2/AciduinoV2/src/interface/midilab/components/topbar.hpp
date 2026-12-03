@@ -16,7 +16,7 @@ struct TopBar : PageComponent {
 
     void view() {
       // short page name at left most with box over it
-      // |T1| 808 |seqr|o.   |i| 120.0
+      // |T1| DRUM |seqr|o.   |i| 120.0
       uint8_t subpage_size = uCtrl.page->getSubPageSize();
       uint8_t selected_subpage = uCtrl.page->getSubPage();
 

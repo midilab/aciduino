@@ -35,8 +35,8 @@
 #include "harmonizer.h"
 
 // acid step sequencer, a modular roland classic machines sequencer clone
-// TB303, TR808 and generic polyphonic tracks on a single shared note pool
-// track types: 303(mono acid), 808(drum parts), poly(multi note chords)
+// mono, drum and generic polyphonic tracks on a single shared note pool
+// track types: mono(acid), drum(parts), poly(multi note chords)
 
 typedef enum {
   REALTIME,
@@ -60,7 +60,7 @@ class AcidSequencerClass
 
       const char * _note_string_table[12] = {"c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"};
 
-      // 303 harmonizer applied on the fly at note out(tune per track)
+      // mono harmonizer applied on the fly at note out(tune per track)
       static uint8_t noteHook(uint8_t note, uint8_t track);
       static AcidSequencerClass *_self;
 
@@ -111,14 +111,14 @@ class AcidSequencerClass
       bool changeTrackType(uint8_t track, uint8_t type);
       uint8_t trackType(uint8_t track);
       uint8_t getTrackNumber();
-      bool is303(uint8_t track);
-      bool is808(uint8_t track);
+      bool isMono(uint8_t track);
+      bool isDrum(uint8_t track);
       bool isPoly(uint8_t track);
       uint16_t getNotesUsed();
       uint16_t getNotesFree();
 
       //
-      // generic step grid access(303/poly whole step, 808 selected part)
+      // generic step grid access(mono/poly whole step, drum selected part)
       //
       void rest(uint8_t track, uint8_t step, bool state);
       bool stepOn(uint8_t track, uint8_t step);
@@ -140,7 +140,7 @@ class AcidSequencerClass
       uint8_t getMute(uint8_t track);
 
       //
-      // 303/poly specific
+      // mono/poly specific
       //
       void setSlide(uint8_t track, uint8_t step, bool state);
       void setTie(uint8_t track, uint8_t step, bool state);
@@ -158,7 +158,7 @@ class AcidSequencerClass
       const char * getNoteString(uint8_t note);
 
       //
-      // 808 specific(parts/voices)
+      // drum specific(parts/voices)
       //
       void setRoll(uint8_t track, uint8_t step, bool state);
       void setRollType(uint8_t track, uint8_t type);

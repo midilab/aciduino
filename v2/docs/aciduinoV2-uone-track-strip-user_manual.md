@@ -42,7 +42,7 @@ The strip is enabled per port with:
 - The section choice is not saved; a fresh boot starts on **note** again.
 - **DEC/INC do not wrap:** at the first position DEC stays there, at the last
   position INC stays there. When a section has only one position (one bar, one
-  pattern bank, a 303/poly mute grid) both LEDs are on.
+  pattern bank, a mono/poly mute grid) both LEDs are on.
 
 ---
 
@@ -78,7 +78,7 @@ Shift keeps its normal OLED duties as well: `shift + up/down` changes page,
 
 The 16 pads play notes on the selected track.
 
-**303 and poly tracks**
+**MONO and poly tracks**
 
 - Pad 1 is **C2** (note 36) by default, each following pad is one semitone:
   pads 1–16 = 16 semitones.
@@ -87,7 +87,7 @@ The 16 pads play notes on the selected track.
 - LED: pad lit while it is held; DEC lit at the lowest octave, INC at the
   highest.
 
-**808 tracks**
+**DRUM tracks**
 
 - Pads 1–11 play drum parts 1–11. Pads 12–16 are inactive (dark).
 - The **last triggered part becomes the selected element**. It is the part shown
@@ -117,7 +117,7 @@ A step editor for the selected track.
   or shorter.
 - The bar shown does **not** follow the playhead. It stays where you put it, so
   editing is never pulled away under your finger.
-- On an **808** track the step pads edit the currently selected drum part.
+- On a **DRUM** track the step pads edit the currently selected drum part.
 
 LEDs:
 
@@ -144,20 +144,20 @@ Live track mutes.
 
 - Tap a pad to mute/unmute that track.
 - Only the tracks that exist are shown; empty slots stay dark.
-- 303/poly track mutes and 808 **part** mutes are written into the active
-  **mute automation pattern**, so they are kept with the pattern. An 808
+- Mono/poly track mutes and drum **part** mutes are written into the active
+  **mute automation pattern**, so they are kept with the pattern. An drum
   track-level mute is live only (as on the mute page).
 
-**808 tracks: track mute vs. part mute**
+**DRUM tracks: track mute vs. part mute**
 
-With an 808 track selected, DEC/INC swap the 16 pads between two modes:
+With a drum track selected, DEC/INC swap the 16 pads between two modes:
 
 1. **Track mute** (default): pads mute/unmute whole tracks, like above.
-2. **Part mute**: pads 1–11 mute/unmute the drum parts of the selected 808
+2. **Part mute**: pads 1–11 mute/unmute the drum parts of the selected drum
    track. Pads 12–16 are dark.
 
 Tap **INC** for part mute, **DEC** to go back to track mute. DEC is lit in track
-mute, INC in part mute. On 303 and poly tracks there is only the track mute grid:
+mute, INC in part mute. On MONO and poly tracks there is only the track mute grid:
 both DEC and INC LEDs are on and the two pads do nothing in this section.
 
 ### 3.4 Pattern
@@ -196,7 +196,7 @@ save; the strip only does live scene loading.
 | note | 16 pads | note held |
 | step | 16 pads | step active / cursor blink / playhead inverted |
 | mute | 16 pads | unmuted / muted blink / empty dark |
-| mute (808 parts) | 1–11 | part unmuted / part muted blink |
+| mute (drum parts) | 1–11 | part unmuted / part muted blink |
 | pattern | 16 pads | pattern exists / current pattern blink |
 
 ---
@@ -205,11 +205,11 @@ save; the strip only does live scene loading.
 
 | Section | DEC / INC tap |
 |---------|--------------|
-| note, 303/poly | octave down / up |
-| note, 808 | transpose the last triggered part one semitone down / up |
+| note, mono/poly | octave down / up |
+| note, drum | transpose the last triggered part one semitone down / up |
 | step | previous / next 16-step bar |
-| mute, 808 | track mute / part mute |
-| mute, 303/poly | no function (both LEDs on) |
+| mute, drum | track mute / part mute |
+| mute, mono/poly | no function (both LEDs on) |
 | pattern | previous / next 16 patterns |
 | shift held | locked in every section |
 
@@ -217,9 +217,9 @@ save; the strip only does live scene loading.
 
 ## 6. Workflows
 
-### Record a 303 line
+### Record a mono line
 
-1. Hold **shift**, tap the pad of the 303 track, release shift.
+1. Hold **shift**, tap the pad of the mono track, release shift.
 2. Select the **note** section (selector pad 1).
 3. Turn **rec** on (selector pad 7) and make sure the sequencer is stopped.
 4. Tap the 16 pads: each press writes a note at the cursor and advances it.
@@ -227,9 +227,9 @@ save; the strip only does live scene loading.
    next bar with INC.
 6. Rec off, play, and the line runs.
 
-### Mute a drum part on an 808
+### Mute a drum part on a drum track
 
-1. Hold **shift**, select the 808 track.
+1. Hold **shift**, select the drum track.
 2. Select the **mute** section (selector pad 3).
 3. Tap **INC** once: the pads switch from track mute to part mute.
 4. Tap pad 1–11 to mute/unmute that drum part.
@@ -245,7 +245,7 @@ save; the strip only does live scene loading.
 
 1. Hold **shift** to pick the track.
 2. Select the **note** section.
-3. Play. On 303/poly tap DEC/INC for octaves; on 808 trigger a part then tap
+3. Play. On mono/poly tap DEC/INC for octaves; on drum trigger a part then tap
    DEC/INC to transpose it.
 
 ---
@@ -261,7 +261,7 @@ save; the strip only does live scene loading.
   step/accent/slide writes are ignored without a warning, so if a section stops
   reacting, clear or shorten a track to free notes.
 - **Updating from an older build:** the pattern image layout changed (track
-  configs are now bit packed, and the 808 part names are no longer stored), so
+  configs are now bit packed, and the drum part names are no longer stored), so
   the stored stride is smaller. The firmware detects the old format and starts a
   fresh pattern space, but patterns already on the SD card can load garbled
   once. Re-save them after the update. Keep the SD card inserted — even the

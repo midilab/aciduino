@@ -1,7 +1,7 @@
 /*!
  *  @file       handler_poly.h
  *  Project     Acid Sequencer
- *  @brief      Polyphonic track handler: acid gate shared with 303, no generator
+ *  @brief      Polyphonic track handler: acid gate shared with mono, no generator
  *  @version    1.0.0
  *  @author     Romulo Silva
  *  @license    MIT - (c) 2026 - Romulo Silva - contact@midilab.co

@@ -233,7 +233,7 @@ void Aciduino::storageSetup()
 
   _epprom_check_data_address = 0;
   _epprom_session_address = 2;
-  _epprom_session_size =(sizeof(_generative_303) + sizeof(_generative_808) + sizeof(_control_map_global) + sizeof(_track_output_setup));
+  _epprom_session_size =(sizeof(_generative_mono) + sizeof(_generative_drum) + sizeof(_control_map_global) + sizeof(_track_output_setup));
 
   //
   // common pattern data definitions
@@ -413,11 +413,11 @@ uint8_t Aciduino::getMuteGridState(uint8_t mute_pattern, uint8_t track, uint8_t 
   if (track >= SEQ_MAX_TRACKS) {
     return 1;
   }
-  // track level(303/poly)
-  if (!aciduino.seq.is808(track)) {
+  // track level(mono/poly)
+  if (!aciduino.seq.isDrum(track)) {
     return GET_BIT(_mute_grid[mute_pattern].map, track);
   }
-  // part level(808)
+  // part level(drum)
   return GET_BIT(_mute_grid[mute_pattern].map_parts[track], voice);
 }
 
@@ -427,13 +427,13 @@ void Aciduino::setMuteGridState(uint8_t mute_pattern, uint8_t state, uint8_t tra
     return;
   }
   if (state == 0) {
-    if (!aciduino.seq.is808(track)) {
+    if (!aciduino.seq.isDrum(track)) {
       CLR_BIT(_mute_grid[mute_pattern].map, track);
     } else {
       CLR_BIT(_mute_grid[mute_pattern].map_parts[track], voice);
     }
   } else if (state == 1) {
-    if (!aciduino.seq.is808(track)) {
+    if (!aciduino.seq.isDrum(track)) {
       SET_BIT(_mute_grid[mute_pattern].map, track);
     } else {
       SET_BIT(_mute_grid[mute_pattern].map_parts[track], voice);
@@ -461,10 +461,10 @@ void Aciduino::generatePattern(int8_t track)
     track_gen = _selected_track;
 
   uint8_t type = aciduino.seq.trackType(track_gen);
-  if (type == SEQ_TRACK_303)
-    aciduino.seq.acidRandomize(track_gen, _generative_303[track_gen].generative_fill, _generative_303[track_gen].accent_probability, _generative_303[track_gen].slide_probability, _generative_303[track_gen].tie_probability, _generative_303[track_gen].number_of_tones, _generative_303[track_gen].lower_octave*12, _generative_303[track_gen].range_octave*12);
-  else if (type == SEQ_TRACK_808)
-    aciduino.seq.acidRandomize(track_gen, _generative_808[track_gen].generative_fill, _generative_808[track_gen].accent_probability, _generative_808[track_gen].roll_probability);
+  if (type == SEQ_TRACK_MONO)
+    aciduino.seq.acidRandomize(track_gen, _generative_mono[track_gen].generative_fill, _generative_mono[track_gen].accent_probability, _generative_mono[track_gen].slide_probability, _generative_mono[track_gen].tie_probability, _generative_mono[track_gen].number_of_tones, _generative_mono[track_gen].lower_octave*12, _generative_mono[track_gen].range_octave*12);
+  else if (type == SEQ_TRACK_DRUM)
+    aciduino.seq.acidRandomize(track_gen, _generative_drum[track_gen].generative_fill, _generative_drum[track_gen].accent_probability, _generative_drum[track_gen].roll_probability);
 }
 
 uint8_t Aciduino::getGenerativeParam(uint8_t param, int8_t track)
@@ -480,40 +480,40 @@ uint8_t Aciduino::getGenerativeParam(uint8_t param, int8_t track)
   uint8_t type = seq.trackType(track_change);
   switch (param) {
     case GENERATIVE_FILL:
-      if (type == SEQ_TRACK_303)
-        value = _generative_303[track_change].generative_fill;
-      else if (type == SEQ_TRACK_808)
-        value = _generative_808[track_change].generative_fill;
+      if (type == SEQ_TRACK_MONO)
+        value = _generative_mono[track_change].generative_fill;
+      else if (type == SEQ_TRACK_DRUM)
+        value = _generative_drum[track_change].generative_fill;
       break;
     case GENERATIVE_ACCENT:
-      if (type == SEQ_TRACK_303)
-        value = _generative_303[track_change].accent_probability;
-      else if (type == SEQ_TRACK_808)
-        value = _generative_808[track_change].accent_probability;
+      if (type == SEQ_TRACK_MONO)
+        value = _generative_mono[track_change].accent_probability;
+      else if (type == SEQ_TRACK_DRUM)
+        value = _generative_drum[track_change].accent_probability;
       break;
     case GENERATIVE_SLIDE:
-      if (type == SEQ_TRACK_303)
-        value = _generative_303[track_change].slide_probability;
+      if (type == SEQ_TRACK_MONO)
+        value = _generative_mono[track_change].slide_probability;
       break;
     case GENERATIVE_TIE:
-      if (type == SEQ_TRACK_303)
-        value = _generative_303[track_change].tie_probability;
+      if (type == SEQ_TRACK_MONO)
+        value = _generative_mono[track_change].tie_probability;
       break;
     case GENERATIVE_LOWER_OCTAVE:
-      if (type == SEQ_TRACK_303)
-        value = _generative_303[track_change].lower_octave;
+      if (type == SEQ_TRACK_MONO)
+        value = _generative_mono[track_change].lower_octave;
       break;
     case GENERATIVE_RANGE_OCTAVE:
-      if (type == SEQ_TRACK_303)
-        value = _generative_303[track_change].range_octave;
+      if (type == SEQ_TRACK_MONO)
+        value = _generative_mono[track_change].range_octave;
       break;
     case GENERATIVE_NUM_TONES:
-      if (type == SEQ_TRACK_303)
-        value = _generative_303[track_change].number_of_tones;
+      if (type == SEQ_TRACK_MONO)
+        value = _generative_mono[track_change].number_of_tones;
       break;
     case GENERATIVE_ROLL:
-      if (type == SEQ_TRACK_808)
-        value = _generative_808[track_change].roll_probability;
+      if (type == SEQ_TRACK_DRUM)
+        value = _generative_drum[track_change].roll_probability;
       break;
     default:
       break;
@@ -534,40 +534,40 @@ void Aciduino::setGenerativeParam(uint8_t param, uint8_t data, int8_t track)
   uint8_t type = seq.trackType(track_change);
   switch (param) {
     case GENERATIVE_FILL:
-      if (type == SEQ_TRACK_303)
-        _generative_303[track_change].generative_fill = data;
-      else if (type == SEQ_TRACK_808)
-        _generative_808[track_change].generative_fill = data;
+      if (type == SEQ_TRACK_MONO)
+        _generative_mono[track_change].generative_fill = data;
+      else if (type == SEQ_TRACK_DRUM)
+        _generative_drum[track_change].generative_fill = data;
       break;
     case GENERATIVE_ACCENT:
-      if (type == SEQ_TRACK_303)
-        _generative_303[track_change].accent_probability = data;
-      else if (type == SEQ_TRACK_808)
-        _generative_808[track_change].accent_probability = data;
+      if (type == SEQ_TRACK_MONO)
+        _generative_mono[track_change].accent_probability = data;
+      else if (type == SEQ_TRACK_DRUM)
+        _generative_drum[track_change].accent_probability = data;
       break;
     case GENERATIVE_SLIDE:
-      if (type == SEQ_TRACK_303)
-        _generative_303[track_change].slide_probability = data;
+      if (type == SEQ_TRACK_MONO)
+        _generative_mono[track_change].slide_probability = data;
       break;
     case GENERATIVE_TIE:
-      if (type == SEQ_TRACK_303)
-        _generative_303[track_change].tie_probability = data;
+      if (type == SEQ_TRACK_MONO)
+        _generative_mono[track_change].tie_probability = data;
       break;
     case GENERATIVE_LOWER_OCTAVE:
-      if (type == SEQ_TRACK_303)
-        _generative_303[track_change].lower_octave = data;
+      if (type == SEQ_TRACK_MONO)
+        _generative_mono[track_change].lower_octave = data;
       break;
     case GENERATIVE_RANGE_OCTAVE:
-      if (type == SEQ_TRACK_303)
-        _generative_303[track_change].range_octave = data;
+      if (type == SEQ_TRACK_MONO)
+        _generative_mono[track_change].range_octave = data;
       break;
     case GENERATIVE_NUM_TONES:
-      if (type == SEQ_TRACK_303)
-        _generative_303[track_change].number_of_tones = data;
+      if (type == SEQ_TRACK_MONO)
+        _generative_mono[track_change].number_of_tones = data;
       break;
     case GENERATIVE_ROLL:
-      if (type == SEQ_TRACK_808)
-        _generative_808[track_change].roll_probability = data;
+      if (type == SEQ_TRACK_DRUM)
+        _generative_drum[track_change].roll_probability = data;
       break;
     default:
       break;
@@ -705,8 +705,8 @@ void Aciduino::loadSession()
   // check if there is a session saved.. otherwise init one based on the defaults
   // we can use the last byte as version control
   // load session data
-  uCtrl.storage->load((void*)_generative_303, sizeof(_generative_303), _epprom_session_address);
-  uCtrl.storage->load((void*)_generative_808, sizeof(_generative_808));
+  uCtrl.storage->load((void*)_generative_mono, sizeof(_generative_mono), _epprom_session_address);
+  uCtrl.storage->load((void*)_generative_drum, sizeof(_generative_drum));
   uCtrl.storage->load((void*)_control_map_global, sizeof(_control_map_global));
   uCtrl.storage->load((void*)_track_output_setup, sizeof(_track_output_setup));
 
@@ -775,8 +775,8 @@ void Aciduino::saveSession()
   writeTrackLayout();
 
   // save session data
-  uCtrl.storage->save((void*)_generative_303, sizeof(_generative_303), _epprom_session_address);
-  uCtrl.storage->save((void*)_generative_808, sizeof(_generative_808));
+  uCtrl.storage->save((void*)_generative_mono, sizeof(_generative_mono), _epprom_session_address);
+  uCtrl.storage->save((void*)_generative_drum, sizeof(_generative_drum));
   uCtrl.storage->save((void*)_control_map_global, sizeof(_control_map_global));
   uCtrl.storage->save((void*)_track_output_setup, sizeof(_track_output_setup));
 }

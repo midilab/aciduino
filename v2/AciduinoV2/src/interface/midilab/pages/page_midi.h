@@ -42,44 +42,44 @@ void midi_page_init()
   // register midi controller options per track type
   // always register all maps: tracks can be created dynamically at runtime
   {
-    // 303 controls, max 16 controls!
-    midiControllerComponent.set303Control("filter", 74);
-    midiControllerComponent.set303Control("reso.", 71);
-    midiControllerComponent.set303Control("env mod", 12);
-    midiControllerComponent.set303Control("decay", 75);
-    midiControllerComponent.set303Control("accent", 16);
-    midiControllerComponent.set303Control("vcf bd.", 1);
-    midiControllerComponent.set303Control("drive", 17);
-    midiControllerComponent.set303Control("volume", 11);
+    // mono controls, max 16 controls!
+    midiControllerComponent.setMonoControl("filter", 74);
+    midiControllerComponent.setMonoControl("reso.", 71);
+    midiControllerComponent.setMonoControl("env mod", 12);
+    midiControllerComponent.setMonoControl("decay", 75);
+    midiControllerComponent.setMonoControl("accent", 16);
+    midiControllerComponent.setMonoControl("vcf bd.", 1);
+    midiControllerComponent.setMonoControl("drive", 17);
+    midiControllerComponent.setMonoControl("volume", 11);
 
-    midiControllerComponent.set303Control("delay t.", 18);
-    midiControllerComponent.set303Control("delay l.", 19);
-    midiControllerComponent.set303Control("tuning", 104);
-    midiControllerComponent.set303Control("efx 1", 105);
-    midiControllerComponent.set303Control("efx 2", 106);
-    midiControllerComponent.set303Control("efx 3", 107);
-    midiControllerComponent.set303Control("efx 4", 108);
-    midiControllerComponent.set303Control("efx 5", 109);
+    midiControllerComponent.setMonoControl("delay t.", 18);
+    midiControllerComponent.setMonoControl("delay l.", 19);
+    midiControllerComponent.setMonoControl("tuning", 104);
+    midiControllerComponent.setMonoControl("efx 1", 105);
+    midiControllerComponent.setMonoControl("efx 2", 106);
+    midiControllerComponent.setMonoControl("efx 3", 107);
+    midiControllerComponent.setMonoControl("efx 4", 108);
+    midiControllerComponent.setMonoControl("efx 5", 109);
   }
   {
-    // 808 controls, max 16 controls!
-    midiControllerComponent.set808Control("bd decay", 23);
-    midiControllerComponent.set808Control("bd tone", 21);
-    midiControllerComponent.set808Control("sd snap", 26);
-    midiControllerComponent.set808Control("sd tone", 25);
-    midiControllerComponent.set808Control("lt tune", 46);
-    midiControllerComponent.set808Control("mt tune", 49);
-    midiControllerComponent.set808Control("ht tune", 52);
-    midiControllerComponent.set808Control("rs tune", 55);
+    // drum controls, max 16 controls!
+    midiControllerComponent.setDrumControl("bd decay", 23);
+    midiControllerComponent.setDrumControl("bd tone", 21);
+    midiControllerComponent.setDrumControl("sd snap", 26);
+    midiControllerComponent.setDrumControl("sd tone", 25);
+    midiControllerComponent.setDrumControl("lt tune", 46);
+    midiControllerComponent.setDrumControl("mt tune", 49);
+    midiControllerComponent.setDrumControl("ht tune", 52);
+    midiControllerComponent.setDrumControl("rs tune", 55);
 
-    midiControllerComponent.set808Control("bd level", 24);
-    midiControllerComponent.set808Control("sd level", 29);
-    midiControllerComponent.set808Control("ch level", 63);
-    midiControllerComponent.set808Control("oh level", 82);
-    midiControllerComponent.set808Control("lt level", 48);
-    midiControllerComponent.set808Control("mt level", 51);
-    midiControllerComponent.set808Control("ht level", 54);
-    midiControllerComponent.set808Control("rs level", 57);
+    midiControllerComponent.setDrumControl("bd level", 24);
+    midiControllerComponent.setDrumControl("sd level", 29);
+    midiControllerComponent.setDrumControl("ch level", 63);
+    midiControllerComponent.setDrumControl("oh level", 82);
+    midiControllerComponent.setDrumControl("lt level", 48);
+    midiControllerComponent.setDrumControl("mt level", 51);
+    midiControllerComponent.setDrumControl("ht level", 54);
+    midiControllerComponent.setDrumControl("rs level", 57);
   }  
   {
     // generic poly controls: rename/remap per device later

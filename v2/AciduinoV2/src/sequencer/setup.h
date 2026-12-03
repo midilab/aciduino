@@ -36,36 +36,36 @@
 // pattern length per track is stored as a single step byte
 #define SEQ_MAX_STEP            32
 
-// 808 drum parts per 808 track
-#define PARTS_808               11
+// drum parts per drum track
+#define PARTS_DRUM               11
 #define MAX_PART_NAME_CHARS     3
 
 // default note gate in 96PPQN pulses(24 pulses per step)
-#define SEQ_DEFAULT_GATE        12    // 50% of a step, same as original tb303/tr808
+#define SEQ_DEFAULT_GATE        12    // 50% of a step, same as original hardware
 #define SEQ_DEFAULT_NOTE_VEL    70
 #define SEQ_DEFAULT_ACCENT_VEL  127
 
 // default pattern lengths when a track is created
-#define STEP_DEFAULT_LENGTH_303   16
-#define STEP_DEFAULT_LENGTH_808   32
+#define STEP_DEFAULT_LENGTH_MONO   16
+#define STEP_DEFAULT_LENGTH_DRUM   32
 #define STEP_DEFAULT_LENGTH_POLY  32
 
 //
 // Default layout counts(see NoteSequencer::init).
 //
-#define TRACK_NUMBER_303        4
-#define TRACK_NUMBER_808        2
+#define TRACK_NUMBER_MONO        4
+#define TRACK_NUMBER_DRUM        2
 #define TRACK_NUMBER_POLY       2
-#define VOICE_MAX_SIZE_808      PARTS_808
-#define STEP_MAX_SIZE_303       STEP_DEFAULT_LENGTH_303
-#define STEP_MAX_SIZE_808       STEP_DEFAULT_LENGTH_808
-#define NOTE_LENGTH_303         SEQ_DEFAULT_GATE
-#define NOTE_LENGTH_808         SEQ_DEFAULT_GATE
-#define NOTE_VELOCITY_303       SEQ_DEFAULT_NOTE_VEL
-#define NOTE_VELOCITY_808       SEQ_DEFAULT_NOTE_VEL
-#define ACCENT_VELOCITY_303     SEQ_DEFAULT_ACCENT_VEL
-#define ACCENT_VELOCITY_808     SEQ_DEFAULT_ACCENT_VEL
-#define NOTE_STACK_SIZE_303     SEQ_MAX_ACTIVE
+#define VOICE_MAX_SIZE_DRUM      PARTS_DRUM
+#define STEP_MAX_SIZE_MONO       STEP_DEFAULT_LENGTH_MONO
+#define STEP_MAX_SIZE_DRUM       STEP_DEFAULT_LENGTH_DRUM
+#define NOTE_LENGTH_MONO         SEQ_DEFAULT_GATE
+#define NOTE_LENGTH_DRUM         SEQ_DEFAULT_GATE
+#define NOTE_VELOCITY_MONO       SEQ_DEFAULT_NOTE_VEL
+#define NOTE_VELOCITY_DRUM       SEQ_DEFAULT_NOTE_VEL
+#define ACCENT_VELOCITY_MONO     SEQ_DEFAULT_ACCENT_VEL
+#define ACCENT_VELOCITY_DRUM     SEQ_DEFAULT_ACCENT_VEL
+#define NOTE_STACK_SIZE_MONO     SEQ_MAX_ACTIVE
 #define MAX_VOICE_NAME_CHARS    MAX_PART_NAME_CHARS
 
 #endif

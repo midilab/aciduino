@@ -32,14 +32,14 @@ typedef struct
   uint8_t lower_octave = 2;
   uint8_t range_octave = 3;
   uint8_t number_of_tones = 5;
-} GENERATIVE_303_DATA;
+} GENERATIVE_MONO_DATA;
 
 typedef struct
 {
   uint8_t generative_fill = 80;
   uint8_t accent_probability = 50;
   uint8_t roll_probability = 0;
-} GENERATIVE_808_DATA;
+} GENERATIVE_DRUM_DATA;
 
 // to be used with generativeParam accessors
 typedef enum {
@@ -89,7 +89,7 @@ typedef enum {
 typedef struct
 {
   uint16_t map = 0xFFFF;                     // track level mute bits(1 = unmuted)
-  uint16_t map_parts[SEQ_MAX_TRACKS] = {0xFFFF}; // 808 part level mute bits
+  uint16_t map_parts[SEQ_MAX_TRACKS] = {0xFFFF}; // drum part level mute bits
 } MUTE_PATTERN;
 
 // session track layout: track count/types and the full per track setup.
@@ -248,8 +248,8 @@ private:
   bool formatSdCardDialog();
 #endif
 
-  GENERATIVE_303_DATA _generative_303[SEQ_MAX_TRACKS];
-  GENERATIVE_808_DATA _generative_808[SEQ_MAX_TRACKS];
+  GENERATIVE_MONO_DATA _generative_mono[SEQ_MAX_TRACKS];
+  GENERATIVE_DRUM_DATA _generative_drum[SEQ_MAX_TRACKS];
 
   volatile MIDI_CTRL_GLOBAL_MAP _control_map_global[16];
   volatile TRACK_OUTPUT_DATA _track_output_setup[SEQ_MAX_TRACKS];

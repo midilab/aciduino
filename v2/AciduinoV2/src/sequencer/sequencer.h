@@ -11,7 +11,7 @@
  *
  *  The engine is transport only: it stores MIDI notes, fires them on the uClock
  *  step/pulse callbacks and handles track level parameters(mute, shift,
- *  transpose, gate), 808 style drum parts(with fast note mute mask) and poly
+ *  transpose, gate), drum style parts(with fast note mute mask) and poly
  *  chords. Per track type flag processing, 96PPQN behavior and generative
  *  engines live in the SeqTrackHandler implementations(seq_track_handler.h).
  *
@@ -37,21 +37,21 @@
 #define SEQ_EV_SLIDE   0x02
 #define SEQ_EV_TIE     0x04
 #define SEQ_EV_ROLL    0x08
-#define SEQ_EV_REST    0x10    // step off(keeps step data alive for 303/808 step grids)
+#define SEQ_EV_REST    0x10    // step off(keeps step data alive for mono/drum step grids)
 
 //
 // track types
 //
 typedef enum {
   SEQ_TRACK_NONE = 0,
-  SEQ_TRACK_303,
-  SEQ_TRACK_808,
+  SEQ_TRACK_MONO,
+  SEQ_TRACK_DRUM,
   SEQ_TRACK_POLY,
   SEQ_TRACK_COUNT   // number of built in types, handler table size
 } SEQ_TRACK_TYPE;
 
 //
-// 808 roll/flam types: pulse location of the sub hit within a 24 pulse step
+// drum roll/flam types: pulse location of the sub hit within a 24 pulse step
 //
 typedef enum {
   FLAM_1 = 1,
@@ -70,8 +70,8 @@ typedef struct
   uint8_t flags;   // SEQ_EV_*
 } SEQ_EVENT;      // 3 bytes per note
 
-// 808 drum part. The name is not stored: it is a constant per part index,
-// see _part_names_808(handler_808.h), and was never editable at runtime.
+// drum part. The name is not stored: it is a constant per part index,
+// see _part_names_drum(handler_drum.h), and was never editable at runtime.
 typedef struct
 {
   uint8_t note:7;
@@ -91,7 +91,7 @@ typedef struct
   uint16_t mute:1;
   uint16_t length:7;      // pattern length in steps (2..SEQ_MAX_STEP)
   uint16_t gate:5;        // default note length in 96PPQN pulses (1..24)
-  uint16_t tune:4;        // 303 harmonizer tune (0 = off, max 12)
+  uint16_t tune:4;        // mono harmonizer tune (0 = off, max 12)
   uint16_t note_vel:7;
   uint16_t accent_vel:7;
   uint16_t last_note:7;   // last note touched on this track (off step editing)
@@ -100,8 +100,8 @@ typedef struct
   uint16_t count:9;       // number of events in range
   uint16_t cursor:9;      // slice relative read cursor
   uint16_t roll_type:4;   // ROLL_TYPE (max SUB_STEP_2 == 15)
-  // 808
-  SEQ_PART parts[PARTS_808];
+  // drum
+  SEQ_PART parts[PARTS_DRUM];
   // pad: AVR aligns to 1 byte, ARM/x86 to 2, so without it the same struct
   // is 23 bytes on avr-gcc and 24 on arm-gcc. A stored image must have one
   // stride on every board(SD card moves between them). The byte doubles as
@@ -122,7 +122,7 @@ typedef struct
 {
   uint16_t track:3;  // 0..SEQ_MAX_TRACKS-1 (max 8 slots)
   uint16_t note:7;   // note that actually fired(after hook/transpose)
-  uint16_t keep:1;   // 1 = suppress note off(303 same pitch gate)
+  uint16_t keep:1;   // 1 = suppress note off(mono same pitch gate)
   uint16_t roll:5;   // pulses left in roll window (0 = none, max 24)
   int16_t  len:12;   // gate countdown, -1 = slot empty
 } SEQ_ACTIVE;
@@ -150,7 +150,7 @@ class NoteSequencer
     //
     // lifecycle
     //
-    void init();                  // default layout: 2x303, 1xpoly, 1x808
+    void init();                  // default layout: 2x mono, 1x poly, 1x drum
     void factoryReset();          // all slots empty
 
     //
@@ -213,14 +213,14 @@ class NoteSequencer
     uint8_t getLastNote(uint8_t track);
 
     //
-    // 808 parts (voice)
+    // drum parts (voice)
     //
     int8_t  partByNote(uint8_t track, uint8_t note);
     uint8_t partNote(uint8_t track, uint8_t part);
     bool    setPartNote(uint8_t track, uint8_t part, uint8_t note); // remaps track events
     void    setPartMute(uint8_t track, uint8_t part, uint8_t mute); // rebuilds fast mute mask
     uint8_t partMute(uint8_t track, uint8_t part);
-    // names are const per part index(handler_808.h), nothing to set
+    // names are const per part index(handler_drum.h), nothing to set
     const char * partName(uint8_t track, uint8_t part);
     uint8_t getRollType(uint8_t track);
     void    setRollType(uint8_t track, uint8_t type);

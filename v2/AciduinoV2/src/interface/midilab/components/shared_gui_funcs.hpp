@@ -9,8 +9,8 @@
 // track type label used on the top bar and track info lines
 const char * trackTypeLabel(uint8_t track)
 {
-  if (aciduino.seq.is303(track)) return "303";
-  if (aciduino.seq.is808(track)) return "808";
+  if (aciduino.seq.isMono(track)) return "MONO";
+  if (aciduino.seq.isDrum(track)) return "DRUM";
   if (aciduino.seq.isPoly(track)) return "POLY";
   return "----";
 }

@@ -22,7 +22,7 @@ struct StepSequencer : PageComponent {
     uint8_t rec_track = 0;
     uint8_t rec_note = 36;
 #if !defined(USE_TRACK_STRIP)
-    // pad keyboard mode: 16 notes(303/poly) or 11 parts(808)
+    // pad keyboard mode: 16 notes(mono/poly) or 11 parts(drum)
     bool keys_mode = false;
     uint8_t keys_track = 0;
     uint8_t keys_base = 36;
@@ -156,20 +156,20 @@ struct StepSequencer : PageComponent {
       uint8_t info_line_idx = full_size_view ? 5 : 2;
 #if !defined(USE_TRACK_STRIP)
       if (keys_mode) {
-        if (aciduino.seq.is808(track)) {
-          uint8_t voice = keys_last < PARTS_808 ? keys_last : 0;
+        if (aciduino.seq.isDrum(track)) {
+          uint8_t voice = keys_last < PARTS_DRUM ? keys_last : 0;
           uCtrl.oled->print(aciduino.seq.getTrackVoiceName(track, voice), line+info_line_idx, 1);
         } else {
           uCtrl.oled->print("keys", line+info_line_idx, 1);
           uCtrl.oled->print(aciduino.seq.getNoteString(keys_base), line+info_line_idx, 6);
         }
-      // 808
+      // drum
       } else
 #endif
-      if (aciduino.seq.is808(track)) {
+      if (aciduino.seq.isDrum(track)) {
         uCtrl.oled->print(aciduino.seq.getTrackVoiceName(track, aciduino.seq.getTrackVoice(track)), line+info_line_idx, 1);
         //uCtrl.oled->print(aciduino.seq.getNoteString(aciduino.seq.getTrackVoiceConfig(aciduino.getSelectedTrack())), line+info_line_idx, 1);
-      // 303 + poly
+      // mono + poly
       } else {
         if (selected_line >= 2) {
           uCtrl.oled->print(aciduino.seq.getNoteString(aciduino.seq.getStepData(track, selected_step)), line+info_line_idx, 1);
@@ -184,14 +184,14 @@ struct StepSequencer : PageComponent {
       // Selectors
       if (selected_line == 1) {
           setF1("clear");
-          setF2("mute", aciduino.seq.is808(aciduino.getSelectedTrack()) ? aciduino.seq.getMute(aciduino.getSelectedTrack(), aciduino.seq.getTrackVoice(aciduino.getSelectedTrack())) : aciduino.seq.getMute(aciduino.getSelectedTrack()));
+          setF2("mute", aciduino.seq.isDrum(aciduino.getSelectedTrack()) ? aciduino.seq.getMute(aciduino.getSelectedTrack(), aciduino.seq.getTrackVoice(aciduino.getSelectedTrack())) : aciduino.seq.getMute(aciduino.getSelectedTrack()));
       // Steps
       } else if (selected_line >= 2) {
         setF1("accent", aciduino.seq.accentOn(aciduino.getSelectedTrack(), selected_step));
-        // 808
-        if (aciduino.seq.is808(aciduino.getSelectedTrack())) {
+        // drum
+        if (aciduino.seq.isDrum(aciduino.getSelectedTrack())) {
           setF2("roll", aciduino.seq.rollOn(aciduino.getSelectedTrack(), selected_step));
-        // 303 + poly
+        // mono + poly
         } else {
           if ((aciduino.seq.stepOn(aciduino.getSelectedTrack(), selected_step-1) || aciduino.seq.tieOn(aciduino.getSelectedTrack(), selected_step-1)) && !aciduino.seq.stepOn(aciduino.getSelectedTrack(), selected_step) && selected_step != 0) {
             setF2("tie", aciduino.seq.tieOn(aciduino.getSelectedTrack(), selected_step));
@@ -204,7 +204,7 @@ struct StepSequencer : PageComponent {
 #if !defined(USE_TRACK_STRIP)
       if (keys_mode) {
         setF1("keys", true);
-        setF2(aciduino.seq.is808(track) ? "parts" : aciduino.seq.getNoteString(keys_base));
+        setF2(aciduino.seq.isDrum(track) ? "parts" : aciduino.seq.getNoteString(keys_base));
       }
 #endif
 
@@ -372,15 +372,15 @@ struct StepSequencer : PageComponent {
           // step or realtime record
           // keep track to avoid changes on note while note on state
           rec_track = aciduino.getSelectedTrack();
-          rec_note = aciduino.seq.is808(aciduino.getSelectedTrack()) ? aciduino.seq.getTrackVoiceConfig(aciduino.getSelectedTrack()) : pot_last_note;
-          aciduino.seq.input(rec_track, NOTE_ON, rec_note, aciduino.seq.is808(rec_track) ? NOTE_VELOCITY_808 : NOTE_VELOCITY_303);
+          rec_note = aciduino.seq.isDrum(aciduino.getSelectedTrack()) ? aciduino.seq.getTrackVoiceConfig(aciduino.getSelectedTrack()) : pot_last_note;
+          aciduino.seq.input(rec_track, NOTE_ON, rec_note, aciduino.seq.isDrum(rec_track) ? NOTE_VELOCITY_DRUM : NOTE_VELOCITY_MONO);
         }
 
       // secondary inc/dec or pot nav action
       } else {
         
-        // 808
-        if (aciduino.seq.is808(aciduino.getSelectedTrack())) {
+        // drum
+        if (aciduino.seq.isDrum(aciduino.getSelectedTrack())) {
 
           // shift sets voice config
           if (uCtrl.page->isShiftPressed()) {
@@ -388,16 +388,16 @@ struct StepSequencer : PageComponent {
             data = parseData(data, 0, 127, aciduino.seq.getTrackVoiceConfig(aciduino.getSelectedTrack()));
             aciduino.seq.setTrackVoiceConfig(aciduino.getSelectedTrack(), data);
             // send note for preview while change data
-            aciduino.sendNote(data, aciduino.getTrackOutputParam(TRACK_CHANNEL), aciduino.getTrackOutputParam(TRACK_PORT), NOTE_VELOCITY_808);
+            aciduino.sendNote(data, aciduino.getTrackOutputParam(TRACK_CHANNEL), aciduino.getTrackOutputParam(TRACK_PORT), NOTE_VELOCITY_DRUM);
             aciduino.sendNote(data, aciduino.getTrackOutputParam(TRACK_CHANNEL), aciduino.getTrackOutputParam(TRACK_PORT), 0);
           // no shift select voice
           } else {
             // select voice
-            data = parseData(data, 0, VOICE_MAX_SIZE_808-1, aciduino.seq.getTrackVoice(aciduino.getSelectedTrack()));
+            data = parseData(data, 0, VOICE_MAX_SIZE_DRUM-1, aciduino.seq.getTrackVoice(aciduino.getSelectedTrack()));
             aciduino.seq.setTrackVoice(aciduino.getSelectedTrack(), data);
           }
 
-        // 303 + poly
+        // mono + poly
         } else {
 
           uint8_t octave, note;
@@ -415,7 +415,7 @@ struct StepSequencer : PageComponent {
             pot_last_note = data + (octave*12);
           }
           
-          // the strip owns the step cursor: store like the 808 branch, no row gate
+          // the strip owns the step cursor: store like the drum branch, no row gate
           aciduino.seq.setStepData(aciduino.getSelectedTrack(), selected_step, pot_last_note);
 
         }
@@ -428,7 +428,7 @@ struct StepSequencer : PageComponent {
       if(selected_line >= 2) {
         // preview note release for note off
         if (data == DECREMENT) {
-          aciduino.seq.input(rec_track, NOTE_OFF, rec_note, aciduino.seq.is808(rec_track) ? NOTE_VELOCITY_808 : NOTE_VELOCITY_303);
+          aciduino.seq.input(rec_track, NOTE_OFF, rec_note, aciduino.seq.isDrum(rec_track) ? NOTE_VELOCITY_DRUM : NOTE_VELOCITY_MONO);
         }
       }
     }
@@ -438,15 +438,15 @@ struct StepSequencer : PageComponent {
         // clear track
         aciduino.seq.clearTrack(aciduino.getSelectedTrack());
       } else if (selected_line >= 2) {
-        // 303 and 808 uses the same accent button f1
+        // mono and drum uses the same accent button f1
         aciduino.seq.setAccent(aciduino.getSelectedTrack(), selected_step, !aciduino.seq.accentOn(aciduino.getSelectedTrack(), selected_step));
       }
     }
 
     void function2() {
       if (selected_line == 1) {
-        // mute track(voice for 808)
-        if (aciduino.seq.is808(aciduino.getSelectedTrack())) {
+        // mute track(voice for drum)
+        if (aciduino.seq.isDrum(aciduino.getSelectedTrack())) {
           aciduino.seq.setMute(aciduino.getSelectedTrack(), aciduino.seq.getTrackVoice(aciduino.getSelectedTrack()), !aciduino.seq.getMute(aciduino.getSelectedTrack(), aciduino.seq.getTrackVoice(aciduino.getSelectedTrack())));
           mutePatternComponent.updateCurrentMuteState(aciduino.getSelectedTrack(), aciduino.seq.getTrackVoice(aciduino.getSelectedTrack()));
         } else {
@@ -455,10 +455,10 @@ struct StepSequencer : PageComponent {
           mutePatternComponent.updateCurrentMuteState(aciduino.getSelectedTrack());
         }
       } else if (selected_line >= 2) {
-        // 808
-        if (aciduino.seq.is808(aciduino.getSelectedTrack())) {
+        // drum
+        if (aciduino.seq.isDrum(aciduino.getSelectedTrack())) {
           aciduino.seq.setRoll(aciduino.getSelectedTrack(), selected_step, !aciduino.seq.rollOn(aciduino.getSelectedTrack(), selected_step));
-        // 303 + poly
+        // mono + poly
         } else {
           if ((aciduino.seq.stepOn(aciduino.getSelectedTrack(), selected_step-1) || aciduino.seq.tieOn(aciduino.getSelectedTrack(), selected_step-1)) && !aciduino.seq.stepOn(aciduino.getSelectedTrack(), selected_step) && selected_step != 0) {
             aciduino.seq.setTie(aciduino.getSelectedTrack(), selected_step, !aciduino.seq.tieOn(aciduino.getSelectedTrack(), selected_step));
@@ -524,11 +524,11 @@ struct StepSequencer : PageComponent {
       audition_track = track;
       audition_note = aciduino.seq.getStepData(track, step);
       audition_active = true;
-      aciduino.seq.input(track, NOTE_ON, audition_note, aciduino.seq.is808(track) ? NOTE_VELOCITY_808 : NOTE_VELOCITY_303);
+      aciduino.seq.input(track, NOTE_ON, audition_note, aciduino.seq.isDrum(track) ? NOTE_VELOCITY_DRUM : NOTE_VELOCITY_MONO);
 
       // realtime rec is handled by input(); step rec writes here
       if (aciduino.seq.getRecStatus() && aciduino.seq.getRecMode() == STEP && !aciduino.isPlaying()) {
-        aciduino.seq.noteOnAtStep(track, step, audition_note, 0, aciduino.seq.is808(track) || aciduino.seq.isPoly(track));
+        aciduino.seq.noteOnAtStep(track, step, audition_note, 0, aciduino.seq.isDrum(track) || aciduino.seq.isPoly(track));
       }
     }
 
@@ -541,7 +541,7 @@ struct StepSequencer : PageComponent {
       audition_active = false;
     }
 
-    // pad keyboard: 16 notes(303/poly) or the 11 drum parts(808)
+    // pad keyboard: 16 notes(mono/poly) or the 11 drum parts(drum)
     void keyPad(uint8_t number, bool shift, bool pressed)
     {
       uint8_t track = aciduino.getSelectedTrack();
@@ -551,8 +551,8 @@ struct StepSequencer : PageComponent {
         keys_base = constrain(aciduino.seq.getStepData(track, selected_step), 0, 127);
       }
 
-      bool is_808 = aciduino.seq.is808(track);
-      if (is_808 && number >= PARTS_808) {
+      bool is_drum = aciduino.seq.isDrum(track);
+      if (is_drum && number >= PARTS_DRUM) {
         return;
       }
 
@@ -567,21 +567,21 @@ struct StepSequencer : PageComponent {
       if (keys_active[number]) {
         return;
       }
-      if (!is_808 && keys_base + number > 127) {
+      if (!is_drum && keys_base + number > 127) {
         return;
       }
 
-      uint8_t note = is_808 ? aciduino.seq.getPartNote(track, number) : keys_base + number;
+      uint8_t note = is_drum ? aciduino.seq.getPartNote(track, number) : keys_base + number;
       keys_note[number] = note;
       keys_active[number] = 1;
       keys_last = number;
 
-      uint8_t velocity = shift ? (is_808 ? ACCENT_VELOCITY_808 : ACCENT_VELOCITY_303) : (is_808 ? NOTE_VELOCITY_808 : NOTE_VELOCITY_303);
+      uint8_t velocity = shift ? (is_drum ? ACCENT_VELOCITY_DRUM : ACCENT_VELOCITY_MONO) : (is_drum ? NOTE_VELOCITY_DRUM : NOTE_VELOCITY_MONO);
       aciduino.seq.input(track, NOTE_ON, note, velocity);
 
       // step record: write to the selected step and advance
       if (aciduino.seq.getRecStatus() && aciduino.seq.getRecMode() == STEP && !aciduino.isPlaying()) {
-        aciduino.seq.noteOnAtStep(track, selected_step, note, shift ? SEQ_EV_ACCENT : 0, is_808 || aciduino.seq.isPoly(track));
+        aciduino.seq.noteOnAtStep(track, selected_step, note, shift ? SEQ_EV_ACCENT : 0, is_drum || aciduino.seq.isPoly(track));
         advanceStep();
       }
     }
@@ -644,9 +644,9 @@ struct StepSequencer : PageComponent {
     void drawKeysLeds()
     {
       uint8_t track = aciduino.getSelectedTrack();
-      bool is_808 = aciduino.seq.is808(track);
+      bool is_drum = aciduino.seq.isDrum(track);
       for (uint8_t i=0; i < 16; i++) {
-        bool on = is_808 ? (i < PARTS_808) : (keys_base + i <= 127);
+        bool on = is_drum ? (i < PARTS_DRUM) : (keys_base + i <= 127);
         if (i == keys_last && uCtrl.dout->blink()) {
           on = !on;
         }

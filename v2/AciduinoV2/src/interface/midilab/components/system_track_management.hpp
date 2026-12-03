@@ -6,23 +6,23 @@ struct TrackTypeSelector : PageComponent {
 
   uint8_t index = 0;
 
-  explicit TrackTypeSelector(uint8_t type = SEQ_TRACK_303) {
+  explicit TrackTypeSelector(uint8_t type = SEQ_TRACK_MONO) {
     // full row and 2 lines high(one line of padding above it in the dialog)
     line_size = 2;
     grid_size = 2;
-    if (type == SEQ_TRACK_808) index = 1;
+    if (type == SEQ_TRACK_DRUM) index = 1;
     else if (type == SEQ_TRACK_POLY) index = 2;
   }
 
   const char * label() {
-    if (index == 0) return "303";
-    if (index == 1) return "808";
+    if (index == 0) return "MONO";
+    if (index == 1) return "DRUM";
     return "POLY";
   }
 
   uint8_t type() {
-    if (index == 0) return SEQ_TRACK_303;
-    if (index == 1) return SEQ_TRACK_808;
+    if (index == 0) return SEQ_TRACK_MONO;
+    if (index == 1) return SEQ_TRACK_DRUM;
     return SEQ_TRACK_POLY;
   }
 
@@ -71,11 +71,11 @@ struct TrackManagement : PageComponent {
     }
   }
 
-  // blocking yes/no modal. type != nullptr shows the 303/808/POLY selector,
+  // blocking yes/no modal. type != nullptr shows the MONO/DRUM/POLY selector,
   // changed by the same inc/dec schema the page components use(also accepts
   // the nav pot and the secondary encoder ports when the build has them).
   bool confirm(const char *line1, const char *line2, uint8_t *type) {
-    TrackTypeSelector selector(type != nullptr ? *type : SEQ_TRACK_303);
+    TrackTypeSelector selector(type != nullptr ? *type : SEQ_TRACK_MONO);
     selector.line = 5;
     selector.col = 1;
     selector.selected = true;

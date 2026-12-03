@@ -4,8 +4,8 @@
  * Build & run (from v2/AciduinoV2):
  *   g++ -std=c++11 -Wall -O1 -DSEQ_MAX_NOTES=64 -Isrc -Isrc/sequencer \
  *       tests/seq_test.cpp src/sequencer/sequencer.cpp \
- *       src/sequencer/seq_track_handler.cpp src/sequencer/handler_303.cpp \
- *       src/sequencer/handler_808.cpp src/sequencer/handler_poly.cpp \
+ *       src/sequencer/seq_track_handler.cpp src/sequencer/handler_mono.cpp \
+ *       src/sequencer/handler_drum.cpp src/sequencer/handler_poly.cpp \
  *       -o /tmp/opencode/seq_test && /tmp/opencode/seq_test
  *
  * SEQ_MAX_NOTES=64 on purpose: exercises pool exhaustion with the small budget
@@ -74,17 +74,17 @@ static void test_default_layout()
   seq.init();
 
   assert(seq.trackCount() == 4);
-  assert(seq.trackType(0) == SEQ_TRACK_303);
-  assert(seq.trackType(1) == SEQ_TRACK_303);
+  assert(seq.trackType(0) == SEQ_TRACK_MONO);
+  assert(seq.trackType(1) == SEQ_TRACK_MONO);
   assert(seq.trackType(2) == SEQ_TRACK_POLY);
-  assert(seq.trackType(3) == SEQ_TRACK_808);
+  assert(seq.trackType(3) == SEQ_TRACK_DRUM);
   assert(seq.trackType(4) == SEQ_TRACK_NONE);
 
-  assert(seq.getLength(0) == STEP_DEFAULT_LENGTH_303);
+  assert(seq.getLength(0) == STEP_DEFAULT_LENGTH_MONO);
   assert(seq.getLength(2) == STEP_DEFAULT_LENGTH_POLY);
-  assert(seq.getLength(3) == STEP_DEFAULT_LENGTH_808);
+  assert(seq.getLength(3) == STEP_DEFAULT_LENGTH_DRUM);
 
-  // 808 default parts
+  // drum default parts
   assert(seq.partNote(3, 0) == 36);
   assert(strcmp(seq.partName(3, 0), "bd") == 0);
   assert(seq.partByNote(3, 38) == 1);
@@ -159,7 +159,7 @@ static void test_poly_chord()
   assert(g_cap.countOf(NOTE_OFF, 67, poly) == 1);
 }
 
-static void test_808_part_mute_and_remap()
+static void test_drum_part_mute_and_remap()
 {
   NoteSequencer seq;
   seq.setOutputCallback(capCb);
@@ -193,7 +193,7 @@ static void test_808_part_mute_and_remap()
   assert(!seq.setPartNote(dr, 1, 60));
 }
 
-static void test_808_roll()
+static void test_drum_roll()
 {
   NoteSequencer seq;
   seq.setOutputCallback(capCb);
@@ -223,7 +223,7 @@ static void test_808_roll()
   assert(g_cap.ev[i2].vel == seq.getAccentVel(dr));
 }
 
-static void test_303_tie_and_slide()
+static void test_mono_tie_and_slide()
 {
   NoteSequencer seq;
   seq.setOutputCallback(capCb);
@@ -314,7 +314,7 @@ static void test_create_delete_tracks()
   seq.setOutputCallback(capCb);
   seq.init();
 
-  // give the default tracks data(slot 2 poly, slot 3 808)
+  // give the default tracks data(slot 2 poly, slot 3 drum)
   seq.insertNote(0, 0, 60, 0);
   seq.insertNote(2, 0, 70, 0);
   seq.insertNote(3, 0, 36, 0);
@@ -374,7 +374,7 @@ static void test_pool_exhaustion()
   seq.init();
 
   int inserted = 0;
-  // use the two 303 slots only: their length (32) covers every step used
+  // use the two mono slots only: their length (32) covers every step used
   for (int i = 0; i < SEQ_MAX_NOTES + 10; i++) {
     uint8_t step = (uint8_t)(i % 16);
     uint8_t track = (uint8_t)(i % 2);
@@ -431,15 +431,15 @@ static void test_session_layout_merge()
   seq.insertNote(0, 0, 60, 0);
   seq.insertNote(1, 0, 62, 0);
   seq.insertNote(2, 0, 64, 0); // poly
-  seq.insertNote(3, 0, 36, 0); // 808
+  seq.insertNote(3, 0, 36, 0); // drum
 
   SEQ_TRACK layout[SEQ_MAX_TRACKS];
   seq.copyTrackConfigs(layout);
-  assert(layout[0].type == SEQ_TRACK_303);
-  assert(layout[3].type == SEQ_TRACK_808);
+  assert(layout[0].type == SEQ_TRACK_MONO);
+  assert(layout[3].type == SEQ_TRACK_DRUM);
   assert(layout[0].count == 0); // runtime fields are not session data
 
-  // session 808 part remap follows into the stored note numbers
+  // session drum part remap follows into the stored note numbers
   layout[3].parts[0].note = 40;
   seq.applyTrackLayout(layout);
   assert(seq.partNote(3, 0) == 40);
@@ -457,7 +457,7 @@ static void test_session_layout_merge()
   assert(seq.getLength(0) == 16);
 
   // session adds a track back: it is empty, factory configured
-  uint8_t slot = seq.createTrack(SEQ_TRACK_808);
+  uint8_t slot = seq.createTrack(SEQ_TRACK_DRUM);
   assert(slot == 1);
   seq.insertNote(1, 0, 38, 0);
   assert(seq.noteCount(1) == 1);
@@ -586,7 +586,7 @@ static void test_shuffle_length()
   assert(g_cap.ev[g_cap.idxOf(NOTE_OFF, 60, 0)].tick == 1);
 }
 
-static void test_generative_303()
+static void test_generative_mono()
 {
   NoteSequencer seq;
   seq.setOutputCallback(capCb);
@@ -594,8 +594,8 @@ static void test_generative_303()
 
   seq.setLength(0, 32);
   // fill 100: every step gets something, deterministic bounds
-  uint8_t p303[7] = {100, 100, 50, 0, 0, 48, 12};
-  assert(seq.generate(0, 0, p303));
+  uint8_t pmono[7] = {100, 100, 50, 0, 0, 48, 12};
+  assert(seq.generate(0, 0, pmono));
   int on = 0, rest_tie = 0;
   for (int step = 0; step < 32; step++) {
     uint8_t flags = seq.flagsAtStep(0, step, 0xFF);
@@ -614,14 +614,14 @@ static void test_generative_303()
   assert(seq.noteCount(0) == 32 + rest_tie);
 
   // fill 0: empty track
-  uint8_t p303_empty[7] = {0, 0, 0, 0, 0, 48, 12};
-  seq.generate(0, 0, p303_empty);
+  uint8_t pmono_empty[7] = {0, 0, 0, 0, 0, 48, 12};
+  seq.generate(0, 0, pmono_empty);
   assert(seq.noteCount(0) == 0);
 
   // playback of a generated track must be clean(every on has an off)
   // slide is off so no gate extends past the simulated window
-  uint8_t p303_mix[7] = {60, 30, 0, 30, 5, 48, 24};
-  seq.generate(0, 0, p303_mix);
+  uint8_t pmono_mix[7] = {60, 30, 0, 30, 5, 48, 24};
+  seq.generate(0, 0, pmono_mix);
   g_cap.reset();
   simulate(seq, 32 * 24);
   for (int note = 36; note < 128; note++) {
@@ -629,7 +629,7 @@ static void test_generative_303()
   }
 }
 
-static void test_generative_808()
+static void test_generative_drum()
 {
   NoteSequencer seq;
   seq.setOutputCallback(capCb);
@@ -638,8 +638,8 @@ static void test_generative_808()
   uint8_t dr = 3;
   seq.setLength(dr, 16);
   // fill 100: 16 hits on the bd part
-  uint8_t p808[3] = {100, 50, 0};
-  assert(seq.generate(dr, 0, p808));
+  uint8_t pdrum[3] = {100, 50, 0};
+  assert(seq.generate(dr, 0, pdrum));
   assert(seq.noteCount(dr) == 16);
   for (int step = 0; step < 16; step++) {
     assert(seq.hasNoteAtStep(dr, step, 36));
@@ -647,8 +647,8 @@ static void test_generative_808()
 
   // other parts stay empty
   assert(seq.noteAtStep(dr, 0, 0) == 36);
-  uint8_t p808_sd[3] = {50, 0, 100};
-  seq.generate(dr, 1, p808_sd);
+  uint8_t pdrum_sd[3] = {50, 0, 100};
+  seq.generate(dr, 1, pdrum_sd);
   // bjorklund of 16 slots ~50% -> 8 sd hits with roll, bd hits stay in place
   assert(seq.noteCount(dr) == 24);
   bool any_roll = false;
@@ -659,11 +659,11 @@ static void test_generative_808()
 
   // longer track: distribution spreads over the full length
   seq.clearNotes(dr);
-  uint8_t p808_bd[3] = {100, 0, 0};
-  seq.generate(dr, 0, p808_bd);
+  uint8_t pdrum_bd[3] = {100, 0, 0};
+  seq.generate(dr, 0, pdrum_bd);
   assert(seq.noteCount(dr) == 16);
   seq.setLength(dr, 128);
-  seq.generate(dr, 0, p808_bd);
+  seq.generate(dr, 0, pdrum_bd);
   // the 64 step distribution spreads across 128 steps, one hit per 2 steps
   assert(seq.noteCount(dr) == 64);
 
@@ -682,20 +682,20 @@ static void test_clear_keeps_other_tracks()
   seq.setOutputCallback(capCb);
   seq.init();
 
-  // 303 notes on slot 0, drum notes on slot 2
+  // mono notes on slot 0, drum notes on slot 2
   seq.insertNote(0, 0, 60, 0);
   seq.insertNote(0, 4, 64, SEQ_EV_ACCENT);
   seq.insertNote(2, 1, 36, 0);
   seq.insertNote(2, 3, 38, SEQ_EV_ACCENT);
   seq.insertNote(2, 5, 42, SEQ_EV_ROLL);
 
-  // clear the 303 first, exactly what the generate button does
+  // clear the mono first, exactly what the generate button does
   seq.clearNotes(0);
   assert(seq.noteCount(0) == 0);
   assert(seq.noteCount(2) == 3);
   assert(seq.notesUsed() == 3);
 
-  // the 808 slice must keep its steps, notes and flags(no ghosts from slot 0)
+  // the drum slice must keep its steps, notes and flags(no ghosts from slot 0)
   assert(seq.noteAtStep(2, 1, 0) == 36);
   assert(seq.noteAtStep(2, 3, 0) == 38);
   assert(seq.flagsAtStep(2, 3, 38) & SEQ_EV_ACCENT);
@@ -714,20 +714,20 @@ static void test_clear_keeps_other_tracks()
   }
 }
 
-static void test_generate_303_keeps_808()
+static void test_generate_mono_keeps_drum()
 {
   NoteSequencer seq;
   seq.setOutputCallback(capCb);
   seq.init();
 
-  // pre existing drum pattern on the 808 track
+  // pre existing drum pattern on the drum track
   seq.insertNote(2, 0, 36, 0);
   seq.insertNote(2, 4, 38, SEQ_EV_ACCENT);
   seq.insertNote(2, 8, 42, SEQ_EV_ROLL);
 
-  // generate a 303 pattern(clears slot 0 first)
-  uint8_t p303[7] = {100, 0, 0, 0, 0, 48, 12};
-  seq.generate(0, 0, p303);
+  // generate a mono pattern(clears slot 0 first)
+  uint8_t pmono[7] = {100, 0, 0, 0, 0, 48, 12};
+  seq.generate(0, 0, pmono);
 
   assert(seq.noteCount(0) == 32);
   assert(seq.noteCount(2) == 3);
@@ -737,7 +737,7 @@ static void test_generate_303_keeps_808()
   assert(seq.noteAtStep(2, 8, 0) == 42);
   assert(seq.flagsAtStep(2, 8, 42) & SEQ_EV_ROLL);
 
-  // the 808 fires its three hits, nothing else on that track
+  // the drum fires its three hits, nothing else on that track
   g_cap.reset();
   simulate(seq, 64 * 24);
   assert(g_cap.countOf(NOTE_ON, 36, 2) == 1);
@@ -786,11 +786,11 @@ static void test_handler_dispatch()
 
   // table is indexed by type, NONE has no handler
   assert(SEQ_HANDLER_TABLE[SEQ_TRACK_NONE] == nullptr);
-  assert(SEQ_HANDLER_TABLE[SEQ_TRACK_303] != nullptr);
-  assert(SEQ_HANDLER_TABLE[SEQ_TRACK_808] != nullptr);
+  assert(SEQ_HANDLER_TABLE[SEQ_TRACK_MONO] != nullptr);
+  assert(SEQ_HANDLER_TABLE[SEQ_TRACK_DRUM] != nullptr);
   assert(SEQ_HANDLER_TABLE[SEQ_TRACK_POLY] != nullptr);
-  assert(SEQ_HANDLER_TABLE[SEQ_TRACK_303]->type() == SEQ_TRACK_303);
-  assert(SEQ_HANDLER_TABLE[SEQ_TRACK_808]->type() == SEQ_TRACK_808);
+  assert(SEQ_HANDLER_TABLE[SEQ_TRACK_MONO]->type() == SEQ_TRACK_MONO);
+  assert(SEQ_HANDLER_TABLE[SEQ_TRACK_DRUM]->type() == SEQ_TRACK_DRUM);
   assert(SEQ_HANDLER_TABLE[SEQ_TRACK_POLY]->type() == SEQ_TRACK_POLY);
 
   // poly has no generator: base default is a no-op, still a valid dispatch
@@ -831,7 +831,7 @@ static void test_custom_handler()
   assert(pulse.shoot == 1 && pulse.roll == 0);
 }
 
-static void test_808_substep_roll()
+static void test_drum_substep_roll()
 {
   NoteSequencer seq;
   seq.setOutputCallback(capCb);
@@ -865,7 +865,7 @@ static void test_step_record_upsert()
   seq.setLength(poly, 8);
   seq.setLength(dr, 8);
 
-  // 303: a pad press writes the note and the step is gated
+  // mono: a pad press writes the note and the step is gated
   assert(seq.upsertNoteOn(acid, 2, 60, 0, false));
   assert((seq.flagsAtStep(acid, 2, 60) & SEQ_EV_REST) == 0);
   assert(seq.noteAtStep(acid, 2, 0) == 60);
@@ -882,7 +882,7 @@ static void test_step_record_upsert()
   assert(seq.upsertNoteOn(poly, 1, 67, SEQ_EV_ACCENT, true));
   assert(seq.noteCount(poly) == 2);
 
-  // 808: the recorded part note is the one the pad grid shows
+  // drum: the recorded part note is the one the pad grid shows
   assert(seq.upsertNoteOn(dr, 3, seq.partNote(dr, 1), 0, true));
   assert(seq.noteAtStep(dr, 3, 0) == seq.partNote(dr, 1));
 }
@@ -892,25 +892,25 @@ int main()
   test_default_layout();
   test_playback_mono();
   test_poly_chord();
-  test_808_part_mute_and_remap();
-  test_808_roll();
-  test_303_tie_and_slide();
+  test_drum_part_mute_and_remap();
+  test_drum_roll();
+  test_mono_tie_and_slide();
   test_rest_events_are_silent();
   test_transpose_and_hook();
   test_create_delete_tracks();
   test_clear_keeps_other_tracks();
-  test_generate_303_keeps_808();
+  test_generate_mono_keeps_drum();
   test_pool_exhaustion();
   test_track_image_roundtrip();
   test_session_layout_merge();
   test_layout_reset_mask();
   test_track_image_merge();
   test_shuffle_length();
-  test_generative_303();
-  test_generative_808();
+  test_generative_mono();
+  test_generative_drum();
   test_handler_dispatch();
   test_custom_handler();
-  test_808_substep_roll();
+  test_drum_substep_roll();
   test_step_record_upsert();
 
   printf("seq_test: all %d checks passed\n", 23);

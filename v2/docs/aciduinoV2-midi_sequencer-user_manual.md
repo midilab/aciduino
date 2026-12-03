@@ -38,7 +38,7 @@ The interface presents you simple schema to navigate and interact with you acidu
 
 The GUI is divided into the following main sections:
 
-- **Header bar:** Contains the Track number (by default T1 to T5) and type (303 or 808), the Page name and selected subpage (1 or 2), the clock soucre and tempo value (40-180). An `R` marks an armed recording.
+- **Header bar:** Contains the Track number (by default T1 to T5) and type (MONO or DRUM), the Page name and selected subpage (1 or 2), the clock soucre and tempo value (40-180). An `R` marks an armed recording.
 - **Subpage display:** where the actual tweaking occurs.
 - **Function buttons label:** Provides a clear feedback for the 2 function buttons
 
@@ -109,15 +109,15 @@ generic buttons= decrementer / incrementer*
  There are slightly different parameters depending on the Track type.
  
   **length:**  define the number of steps in the current sequence 
-  0 to whatever you defined in `/AciduinoV2/src/sequencer/setup.h`for a 303 track.  
- 0 to 64 for a 808 track. Note that each drum voice of a 808 track can have a different pattern length   
+  0 to whatever you defined in `/AciduinoV2/src/sequencer/setup.h`for a mono track.  
+ 0 to 64 for a drum track. Note that each drum voice of a drum track can have a different pattern length   
 *pot=step number  
 No function available   
 generic buttons= decrementer / incrementer* 
 
  **Shift :** offset the whole sequence forward or backward  
  
-  - **303 Sequencer Page**  
+  - **MONO Sequencer Page**  
  ![MIDI Sequencer Interface](images/PageSeqr303.png)  
   **Tune:** set the tonic note (off - C1 -> B1)  
    *pot=off/set tonic note  
@@ -141,21 +141,21 @@ generic buttons= bugs the sequence*
   F1= accent / F2=slide(gated step) or tie (rest) 
   generic buttons= trigger  / F2=mute pattern*  
 
-  - **808 Sequencer Page**
+  - **DRUM Sequencer Page**
   - 
  ![MIDI Sequencer Interface](images/PageSeqr808.png)  
  **Voice:** set the tonic note    
  **Note:** set the drum part midi note number  
  **roll:** set the roll type  
  **Step Sequencer Pot, Shift + Pot**  
-808: [Pot] Changes notes [Shift + Pot] Changes Drum Voice  
+DRUM: [Pot] Changes notes [Shift + Pot] Changes Drum Voice  
 
  **uONE 16+8 pad grid:**  
  The 8 selector pads sit above the 16 section pads and do the same on every page. Pads 1-4 pick the section: note, step, mute, pattern (the active one stays lit). Pads 5-6 are free, pad 7 toggles rec, pad 8 toggles play/stop.  
  Hold shift and the 16 pads become the global track select: lit = track exists, blinking = the selected track; release shift and the active section comes back. The encoder is locked while shift is held.  
- - **note:** 16 note pads. 303/poly: 16 semitones from the base note (C2 by default, encoder = octave). 808: the 11 drum parts, the last triggered part becomes the selected element (encoder = transpose it one semitone). With step rec on, a pad press writes at the shared step cursor and advances it.  
+ - **note:** 16 note pads. mono/poly: 16 semitones from the base note (C2 by default, encoder = octave). drum: the 11 drum parts, the last triggered part becomes the selected element (encoder = transpose it one semitone). With step rec on, a pad press writes at the shared step cursor and advances it.  
  - **step:** the 16 pads toggle and select a step of the shown bar; the encoder moves the 16-step bar (it does not follow the playhead on its own).  
- - **mute:** the 16 pads mute/unmute tracks (lit = unmuted, blinking = muted, dark = empty slot). On an 808 track the encoder swaps between track mute and part mute (pads 1-11).  
+ - **mute:** the 16 pads mute/unmute tracks (lit = unmuted, blinking = muted, dark = empty slot). On a drum track the encoder swaps between track mute and part mute (pads 1-11).  
  - **pattern:** the 16 pads load the visible patterns as a scene on every track (lit = saved, blinking = the selected track's current pattern). The encoder moves in 16-pattern steps.  
  Full strip manual: [uONE 16+8 Track Strip](aciduinoV2-uone-track-strip-user_manual.md)
 
@@ -169,16 +169,16 @@ generic buttons= bugs the sequence*
 No function available  
 generic buttons= decrementer / incrementer*  
 
-  - **303 Generator Page**  
+  - **MONO Generator Page**  
     
  ![MIDI Sequencer Interface](images/PageGene303.png)
    **Tune:** set the tonic note (off - C1 -> B1)  
   **transpose :** transpose the sequence  
  
 
- - **808 Generator Page**
+ - **DRUM Generator Page**
  ![MIDI Sequencer Interface](images/PageGene808.png)  
- 808: [Pot] Changes voice [Shift + Pot] Changes voice config(midi cc or cv port) 
+ DRUM: [Pot] Changes voice [Shift + Pot] Changes voice config(midi cc or cv port) 
  
 
 
@@ -203,7 +203,7 @@ uONE: the pattern and mute sections of the 16+8 pad grid drive pattern/scene loa
  Labels and CC# are different 
   ![MIDI Sequencer Interface](images/PageMidi808.png)  
 
- - **Midi CCs** they are sent on the selected Track MIDI channel, CC# and naming can be changed in in `/AciduinoV2/page_midi.ino` : look for     `midiControllerComponent.set303Control("filter", 74);`
+ - **Midi CCs** they are sent on the selected Track MIDI channel, CC# and naming can be changed in in `/AciduinoV2/page_midi.ino` : look for     `midiControllerComponent.setMonoControl("filter", 74);`
 
 ---
 

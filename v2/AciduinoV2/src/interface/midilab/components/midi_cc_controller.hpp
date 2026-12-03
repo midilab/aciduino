@@ -1,18 +1,18 @@
-// generic controler for 303 and 808 devices
+// generic controler for mono and drum devices
 // pot_map is indexed by absolute track slot(dynamic layout)
 typedef struct
 {
     const char * control_name;
     uint8_t control_cc = 0;
     int8_t pot_map[SEQ_MAX_TRACKS] = {-1};
-} MIDI_CTRL_DATA_303;
+} MIDI_CTRL_DATA_MONO;
 
 typedef struct
 {
     const char * control_name;
     uint8_t control_cc = 0;
     int8_t pot_map[SEQ_MAX_TRACKS] = {-1};
-} MIDI_CTRL_DATA_808;
+} MIDI_CTRL_DATA_DRUM;
 
 typedef struct
 {
@@ -41,11 +41,11 @@ struct MidiCCControl : PageComponent {
     // f1 = A (select A map)
     // f2 = B (select B map)
     // shift changes f1 and f2 to clear  |  learn/POTID
-    MIDI_CTRL_DATA_303 control_map_303[16];
-    uint8_t ctrl_size_303 = 0;
+    MIDI_CTRL_DATA_MONO control_map_mono[16];
+    uint8_t ctrl_size_mono = 0;
 
-    MIDI_CTRL_DATA_808 control_map_808[16];
-    uint8_t ctrl_size_808 = 0;
+    MIDI_CTRL_DATA_DRUM control_map_drum[16];
+    uint8_t ctrl_size_drum = 0;
 
     MIDI_CTRL_DATA_POLY control_map_poly[16];
     uint8_t ctrl_size_poly = 0;
@@ -63,8 +63,8 @@ struct MidiCCControl : PageComponent {
       // initing pot_map for learn refrence
       for (uint8_t i=0; i < 16; i++) {
         for (uint8_t j=0; j < SEQ_MAX_TRACKS; j++) {
-          control_map_303[i].pot_map[j] = -1;
-          control_map_808[i].pot_map[j] = -1;
+          control_map_mono[i].pot_map[j] = -1;
+          control_map_drum[i].pot_map[j] = -1;
           control_map_poly[i].pot_map[j] = -1;
           control_data[i][j] = 0;
         }
@@ -73,8 +73,8 @@ struct MidiCCControl : PageComponent {
 
     // pot learn map of a track/control pair(absolute slot, dynamic layout)
     int8_t & potMap(uint8_t track, uint8_t ctrl) {
-      if (aciduino.seq.is303(track)) return control_map_303[ctrl].pot_map[track];
-      if (aciduino.seq.is808(track)) return control_map_808[ctrl].pot_map[track];
+      if (aciduino.seq.isMono(track)) return control_map_mono[ctrl].pot_map[track];
+      if (aciduino.seq.isDrum(track)) return control_map_drum[ctrl].pot_map[track];
       return control_map_poly[ctrl].pot_map[track];
     }
 
@@ -88,28 +88,28 @@ struct MidiCCControl : PageComponent {
 
       // print controls
       for (uint8_t i=ctrl_map_init; i < ctrl_map_init+8; i++) {
-        // process 303 controlelrs?
-        if (aciduino.seq.is303(aciduino.getSelectedTrack())) {
-          if (i >= ctrl_size_303) {
+        // process mono controlelrs?
+        if (aciduino.seq.isMono(aciduino.getSelectedTrack())) {
+          if (i >= ctrl_size_mono) {
             // breaks with no selected element? fix it!
-            if (ctrl_selected >= ctrl_size_303) {
-              selected_grid = floor((selected_map > 0 ? ctrl_size_303-1-8 : ctrl_size_303-1)/4)+1;
-              selected_line = ((selected_map > 0 ? ctrl_size_303-1-8 : ctrl_size_303-1)%4)+1;
+            if (ctrl_selected >= ctrl_size_mono) {
+              selected_grid = floor((selected_map > 0 ? ctrl_size_mono-1-8 : ctrl_size_mono-1)/4)+1;
+              selected_line = ((selected_map > 0 ? ctrl_size_mono-1-8 : ctrl_size_mono-1)%4)+1;
             }
             break;
           }
-          genericOptionView(control_map_303[i].control_name, String(control_data[i][data_idx]), line+(i%4), ctrl_counter >= 4 ? 14 : 1, i==ctrl_selected);
-        // process 808 controlelrs?
-        } else if (aciduino.seq.is808(aciduino.getSelectedTrack())) {
-          if (i >= ctrl_size_808) {
+          genericOptionView(control_map_mono[i].control_name, String(control_data[i][data_idx]), line+(i%4), ctrl_counter >= 4 ? 14 : 1, i==ctrl_selected);
+        // process drum controlelrs?
+        } else if (aciduino.seq.isDrum(aciduino.getSelectedTrack())) {
+          if (i >= ctrl_size_drum) {
             // breaks with no selected element? fix it!
-            if (ctrl_selected >= ctrl_size_808) {
-              selected_grid = floor((selected_map > 0 ? ctrl_size_808-1-8 : ctrl_size_808-1)/4)+1;
-              selected_line = ((selected_map > 0 ? ctrl_size_808-1-8 : ctrl_size_808-1)%4)+1;
+            if (ctrl_selected >= ctrl_size_drum) {
+              selected_grid = floor((selected_map > 0 ? ctrl_size_drum-1-8 : ctrl_size_drum-1)/4)+1;
+              selected_line = ((selected_map > 0 ? ctrl_size_drum-1-8 : ctrl_size_drum-1)%4)+1;
             }
             break;
           }
-          genericOptionView(control_map_808[i].control_name, String(control_data[i][data_idx]), line+(i%4), ctrl_counter >= 4 ? 14 : 1, i==ctrl_selected);
+          genericOptionView(control_map_drum[i].control_name, String(control_data[i][data_idx]), line+(i%4), ctrl_counter >= 4 ? 14 : 1, i==ctrl_selected);
         // process poly controlelrs?
         } else {
           if (i >= ctrl_size_poly) {
@@ -181,18 +181,18 @@ struct MidiCCControl : PageComponent {
     }
 
     void sendCCData(int16_t data, uint8_t ctrl, uint8_t track, uint8_t interrupted = 0) {
-      // process 303 controlelrs?
-      if (aciduino.seq.is303(track)) {
+      // process mono controlelrs?
+      if (aciduino.seq.isMono(track)) {
         data = parseData(data, 0, 127, control_data[ctrl][track]);
         control_data[ctrl][track] = data;
         // send data
-        aciduino.sendMidiCC(control_map_303[ctrl].control_cc, data, aciduino.getTrackOutputParam(TRACK_CHANNEL, track), aciduino.getTrackOutputParam(TRACK_PORT, track), interrupted);
-      // process 808 controlelrs?
-      } else if (aciduino.seq.is808(track)) {
+        aciduino.sendMidiCC(control_map_mono[ctrl].control_cc, data, aciduino.getTrackOutputParam(TRACK_CHANNEL, track), aciduino.getTrackOutputParam(TRACK_PORT, track), interrupted);
+      // process drum controlelrs?
+      } else if (aciduino.seq.isDrum(track)) {
         data = parseData(data, 0, 127, control_data[ctrl][track]);
         control_data[ctrl][track] = data;
         // send data
-        aciduino.sendMidiCC(control_map_808[ctrl].control_cc, data, aciduino.getTrackOutputParam(TRACK_CHANNEL, track), aciduino.getTrackOutputParam(TRACK_PORT, track), interrupted);
+        aciduino.sendMidiCC(control_map_drum[ctrl].control_cc, data, aciduino.getTrackOutputParam(TRACK_CHANNEL, track), aciduino.getTrackOutputParam(TRACK_PORT, track), interrupted);
       // process poly controlelrs?
       } else {
         data = parseData(data, 0, 127, control_data[ctrl][track]);
@@ -206,26 +206,26 @@ struct MidiCCControl : PageComponent {
       sendCCData(data, ctrl_selected, last_selected_track);
     }
     
-    void set303Control(const char * name, uint8_t cc, uint8_t initial_value = 0) {
-      if (ctrl_size_303 >= 16)
+    void setMonoControl(const char * name, uint8_t cc, uint8_t initial_value = 0) {
+      if (ctrl_size_mono >= 16)
         return;
-      control_map_303[ctrl_size_303].control_name = name;
-      control_map_303[ctrl_size_303].control_cc = cc;
+      control_map_mono[ctrl_size_mono].control_name = name;
+      control_map_mono[ctrl_size_mono].control_cc = cc;
       for (uint8_t i=0; i < SEQ_MAX_TRACKS; i++) {
-        control_data[ctrl_size_303][i] = initial_value;
+        control_data[ctrl_size_mono][i] = initial_value;
       }
-      ++ctrl_size_303;
+      ++ctrl_size_mono;
     }
 
-    void set808Control(const char * name, uint8_t cc, uint8_t initial_value = 0) {
-      if (ctrl_size_808 >= 16)
+    void setDrumControl(const char * name, uint8_t cc, uint8_t initial_value = 0) {
+      if (ctrl_size_drum >= 16)
         return;
-      control_map_808[ctrl_size_808].control_name = name;
-      control_map_808[ctrl_size_808].control_cc = cc;
+      control_map_drum[ctrl_size_drum].control_name = name;
+      control_map_drum[ctrl_size_drum].control_cc = cc;
       for (uint8_t i=0; i < SEQ_MAX_TRACKS; i++) {
-        control_data[ctrl_size_808][i] = initial_value;
+        control_data[ctrl_size_drum][i] = initial_value;
       }
-      ++ctrl_size_808;
+      ++ctrl_size_drum;
     }
 
     void setPolyControl(const char * name, uint8_t cc, uint8_t initial_value = 0) {
@@ -264,8 +264,8 @@ struct MidiCCControl : PageComponent {
       }
       for (uint8_t i=0; i < 16; i++) {
         control_data[i][track] = 0;
-        control_map_303[i].pot_map[track] = -1;
-        control_map_808[i].pot_map[track] = -1;
+        control_map_mono[i].pot_map[track] = -1;
+        control_map_drum[i].pot_map[track] = -1;
         control_map_poly[i].pot_map[track] = -1;
       }
     }

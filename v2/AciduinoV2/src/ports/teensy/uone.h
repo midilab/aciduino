@@ -210,7 +210,7 @@ void initPort() {
   uCtrl.page->setPage(0);
 
   // sequencer parameters could be initialized here?
-  // how many 303 tracks? 808 tracks?
+  // how many mono tracks? drum tracks?
   aciduino.init();
 
 #if defined(USE_TRACK_STRIP)

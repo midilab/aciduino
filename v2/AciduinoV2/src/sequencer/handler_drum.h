@@ -1,23 +1,23 @@
 /*!
- *  @file       handler_808.h
+ *  @file       handler_drum.h
  *  Project     Acid Sequencer
- *  @brief      TR808 track handler: parts, part mute mask, roll and generator
+ *  @brief      Drum track handler: parts, part mute mask, roll and generator
  *  @version    1.0.0
  *  @author     Romulo Silva
  *  @license    MIT - (c) 2026 - Romulo Silva - contact@midilab.co
  */
 
-#ifndef __SEQ_HANDLER_808_H__
-#define __SEQ_HANDLER_808_H__
+#ifndef __SEQ_HANDLER_DRUM_H__
+#define __SEQ_HANDLER_DRUM_H__
 
 #include "seq_track_handler.h"
 
-// default 808 part names(general midi drum map), const per part index.
+// default drum part names(general midi drum map), const per part index.
 // Lives here instead of inside SEQ_PART: it was never editable at runtime,
 // so keeping 3 bytes per part in the saved image was pure waste.
-extern const char _part_names_808[PARTS_808][MAX_PART_NAME_CHARS];
+extern const char _part_names_drum[PARTS_DRUM][MAX_PART_NAME_CHARS];
 
-class SeqHandler808 : public SeqTrackHandler
+class SeqHandlerDrum : public SeqTrackHandler
 {
   public:
     uint8_t type() const;

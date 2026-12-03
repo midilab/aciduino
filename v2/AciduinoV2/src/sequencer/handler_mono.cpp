@@ -1,25 +1,25 @@
 /*!
- *  @file       handler_303.cpp
+ *  @file       handler_mono.cpp
  *  Project     Acid Sequencer
- *  @brief      TB303 track handler: acid gate, mono keep and generative engine
+ *  @brief      Mono track handler: acid gate, note keep and generative engine
  *  @version    1.0.0
  *  @author     Romulo Silva
  *  @license    MIT - (c) 2026 - Romulo Silva - contact@midilab.co
  */
 
-#include "handler_303.h"
+#include "handler_mono.h"
 
-uint8_t SeqHandler303::type() const
+uint8_t SeqHandlerMono::type() const
 {
-  return SEQ_TRACK_303;
+  return SEQ_TRACK_MONO;
 }
 
-void SeqHandler303::resetTrack(SEQ_TRACK &tr) const
+void SeqHandlerMono::resetTrack(SEQ_TRACK &tr) const
 {
-  tr.length = STEP_DEFAULT_LENGTH_303;
+  tr.length = STEP_DEFAULT_LENGTH_MONO;
 }
 
-void SeqHandler303::play(NoteSequencer &seq, uint8_t track, uint16_t pos,
+void SeqHandlerMono::play(NoteSequencer &seq, uint8_t track, uint16_t pos,
                          uint8_t note, int8_t shuffle_len, SEQ_PLAY &out) const
 {
   SeqAcidHandler::play(seq, track, pos, note, shuffle_len, out);
@@ -31,12 +31,12 @@ void SeqHandler303::play(NoteSequencer &seq, uint8_t track, uint16_t pos,
   }
 }
 
-void SeqHandler303::generate(NoteSequencer &seq, uint8_t track, uint8_t voice,
+void SeqHandlerMono::generate(NoteSequencer &seq, uint8_t track, uint8_t voice,
                              const uint8_t *params) const
 {
   (void)voice;
 
-  if (params == nullptr || seq.trackType(track) != SEQ_TRACK_303) {
+  if (params == nullptr || seq.trackType(track) != SEQ_TRACK_MONO) {
     return;
   }
 

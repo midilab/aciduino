@@ -42,8 +42,8 @@ void generative_page_refresh(uint8_t subpage)
     // sequence variation A/B
     //uCtrl.page->component(variationComponent, 4, 1);
     
-    if (aciduino.seq.is808(aciduino.getSelectedTrack())) {
-      // for 808(fill): with common options. 4/4, tripplets...
+    if (aciduino.seq.isDrum(aciduino.getSelectedTrack())) {
+      // for drum(fill): with common options. 4/4, tripplets...
       uCtrl.page->component(fillComponent, 6, 1);
       // voice init point.
       // voice config note for midi, port for cv
@@ -51,9 +51,9 @@ void generative_page_refresh(uint8_t subpage)
       uCtrl.page->component(voiceSelectComponent, 4, 1);
       uCtrl.page->component(rollTypeComponent, 4, 2);
     } else {
-      // 303 + poly: tune is stored on poly but inert until noteHook covers it
-      if (aciduino.seq.is303(aciduino.getSelectedTrack())) {
-        // for 303(fill): with common options. 4/4, tripplets...
+      // mono + poly: tune is stored on poly but inert until noteHook covers it
+      if (aciduino.seq.isMono(aciduino.getSelectedTrack())) {
+        // for mono(fill): with common options. 4/4, tripplets...
         uCtrl.page->component(fillComponent, 6, 1);
       }
       uCtrl.page->component(tuneComponent, 4, 1);
@@ -61,12 +61,12 @@ void generative_page_refresh(uint8_t subpage)
     }
   } else if (subpage == 1) {
     // generative
-    // use classic algo random or euclidian for 303 generator
+    // use classic algo random or euclidian for mono generator
 
     // classical vs euclidian
     // 
 
-    if (aciduino.seq.is303(aciduino.getSelectedTrack())) {
+    if (aciduino.seq.isMono(aciduino.getSelectedTrack())) {
       uCtrl.page->component(accentAmountComponent, 3, 1, true);
       uCtrl.page->component(slideAmountComponent, 3, 2);
       
@@ -75,9 +75,9 @@ void generative_page_refresh(uint8_t subpage)
       
       uCtrl.page->component(lowOctaveComponent, 5, 1);
       uCtrl.page->component(rangeOctaveComponent, 5, 2);
-      // for 303(scale)
+      // for mono(scale)
       uCtrl.page->component(scaleComponent, 6, 1);
-    } else if (aciduino.seq.is808(aciduino.getSelectedTrack())) {
+    } else if (aciduino.seq.isDrum(aciduino.getSelectedTrack())) {
       uCtrl.page->component(accentAmountComponent, 3, 1, true);
       uCtrl.page->component(rollAmountComponent, 3, 2);
     }

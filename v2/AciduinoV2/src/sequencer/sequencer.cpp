@@ -12,7 +12,7 @@
 
 #include "sequencer.h"
 #include "seq_track_handler.h"
-#include "handler_808.h"
+#include "handler_drum.h"
 
 NoteSequencer::NoteSequencer()
 {
@@ -43,15 +43,15 @@ void NoteSequencer::factoryReset()
 void NoteSequencer::init()
 {
   factoryReset();
-  // default layout: 303s, then poly, then 808
-  for (uint8_t i = 0; i < TRACK_NUMBER_303; i++) {
-    createTrack(SEQ_TRACK_303);
+  // default layout: mono tracks, then poly, then drum
+  for (uint8_t i = 0; i < TRACK_NUMBER_MONO; i++) {
+    createTrack(SEQ_TRACK_MONO);
   }
   for (uint8_t i = 0; i < TRACK_NUMBER_POLY; i++) {
     createTrack(SEQ_TRACK_POLY);
   }
-  for (uint8_t i = 0; i < TRACK_NUMBER_808; i++) {
-    createTrack(SEQ_TRACK_808);
+  for (uint8_t i = 0; i < TRACK_NUMBER_DRUM; i++) {
+    createTrack(SEQ_TRACK_DRUM);
   }
 }
 
@@ -144,7 +144,7 @@ bool NoteSequencer::changeTrackType(uint8_t track, SEQ_TRACK_TYPE type)
   uint8_t note_vel = tr->note_vel;
   uint8_t accent_vel = tr->accent_vel;
   uint8_t tune = tr->tune;
-  bool keep_tune = (old_type != SEQ_TRACK_808 && type != SEQ_TRACK_808);
+  bool keep_tune = (old_type != SEQ_TRACK_DRUM && type != SEQ_TRACK_DRUM);
   uint8_t mute = tr->mute;
   uint8_t epoch = nextEpoch(tr->epoch);
 
@@ -364,7 +364,7 @@ bool NoteSequencer::updateNote(uint8_t track, uint8_t step, uint8_t note)
 
   SEQ_TRACK *tr = &_img.tracks[track];
 
-  // 303 is mono: touch the first event of the step
+  // mono: touch the first event of the step
   int16_t p = findEvent(track, step, 0xFF);
   if (p >= 0) {
     SEQ_EVENT *ev = slice(track);
@@ -435,7 +435,7 @@ void NoteSequencer::clearNotes(uint8_t track)
 
 void NoteSequencer::clearPartNotes(uint8_t track, uint8_t part)
 {
-  if (track >= SEQ_MAX_TRACKS || part >= PARTS_808 || _img.tracks[track].type != SEQ_TRACK_808) {
+  if (track >= SEQ_MAX_TRACKS || part >= PARTS_DRUM || _img.tracks[track].type != SEQ_TRACK_DRUM) {
     return;
   }
 
@@ -681,16 +681,16 @@ uint8_t NoteSequencer::getLastNote(uint8_t track)
 }
 
 //
-// 808 parts
+// drum parts
 //
 
 int8_t NoteSequencer::partByNote(uint8_t track, uint8_t note)
 {
-  if (track >= SEQ_MAX_TRACKS || _img.tracks[track].type != SEQ_TRACK_808) {
+  if (track >= SEQ_MAX_TRACKS || _img.tracks[track].type != SEQ_TRACK_DRUM) {
     return -1;
   }
 
-  for (uint8_t p = 0; p < PARTS_808; p++) {
+  for (uint8_t p = 0; p < PARTS_DRUM; p++) {
     if (_img.tracks[track].parts[p].note == note) {
       return (int8_t)p;
     }
@@ -701,7 +701,7 @@ int8_t NoteSequencer::partByNote(uint8_t track, uint8_t note)
 
 uint8_t NoteSequencer::partNote(uint8_t track, uint8_t part)
 {
-  if (track >= SEQ_MAX_TRACKS || part >= PARTS_808) {
+  if (track >= SEQ_MAX_TRACKS || part >= PARTS_DRUM) {
     return 0;
   }
   return _img.tracks[track].parts[part].note;
@@ -709,7 +709,7 @@ uint8_t NoteSequencer::partNote(uint8_t track, uint8_t part)
 
 bool NoteSequencer::setPartNote(uint8_t track, uint8_t part, uint8_t note)
 {
-  if (track >= SEQ_MAX_TRACKS || part >= PARTS_808 || _img.tracks[track].type != SEQ_TRACK_808) {
+  if (track >= SEQ_MAX_TRACKS || part >= PARTS_DRUM || _img.tracks[track].type != SEQ_TRACK_DRUM) {
     return false;
   }
   if (note > 127) {
@@ -717,7 +717,7 @@ bool NoteSequencer::setPartNote(uint8_t track, uint8_t part, uint8_t note)
   }
 
   // shortcut: parts must keep distinct notes, a remap would be ambiguous
-  for (uint8_t p = 0; p < PARTS_808; p++) {
+  for (uint8_t p = 0; p < PARTS_DRUM; p++) {
     if (p != part && _img.tracks[track].parts[p].note == note) {
       return false;
     }
@@ -743,7 +743,7 @@ bool NoteSequencer::setPartNote(uint8_t track, uint8_t part, uint8_t note)
 
 void NoteSequencer::setPartMute(uint8_t track, uint8_t part, uint8_t mute)
 {
-  if (track >= SEQ_MAX_TRACKS || part >= PARTS_808 || _img.tracks[track].type != SEQ_TRACK_808) {
+  if (track >= SEQ_MAX_TRACKS || part >= PARTS_DRUM || _img.tracks[track].type != SEQ_TRACK_DRUM) {
     return;
   }
   ATOMIC(_img.tracks[track].parts[part].mute = mute ? 1 : 0);
@@ -751,7 +751,7 @@ void NoteSequencer::setPartMute(uint8_t track, uint8_t part, uint8_t mute)
 
 uint8_t NoteSequencer::partMute(uint8_t track, uint8_t part)
 {
-  if (track >= SEQ_MAX_TRACKS || part >= PARTS_808) {
+  if (track >= SEQ_MAX_TRACKS || part >= PARTS_DRUM) {
     return 0;
   }
   return _img.tracks[track].parts[part].mute;
@@ -759,11 +759,11 @@ uint8_t NoteSequencer::partMute(uint8_t track, uint8_t part)
 
 const char * NoteSequencer::partName(uint8_t track, uint8_t part)
 {
-  if (track >= SEQ_MAX_TRACKS || part >= PARTS_808) {
+  if (track >= SEQ_MAX_TRACKS || part >= PARTS_DRUM) {
     return "";
   }
   // const per part index: no name bytes in SEQ_PART or in the saved image
-  return _part_names_808[part];
+  return _part_names_drum[part];
 }
 
 uint8_t NoteSequencer::getRollType(uint8_t track)
@@ -834,7 +834,7 @@ void NoteSequencer::fireEvent(uint8_t track, uint16_t pos, int8_t shuffle_len)
     return;
   }
 
-  // note transform hook(303 harmonizer lives in the application layer)
+  // note transform hook(mono harmonizer lives in the application layer)
   int16_t note = e->note;
   if (_hook != nullptr) {
     note = (int16_t)_hook((uint8_t)note, track);
@@ -1019,7 +1019,7 @@ bool NoteSequencer::isNoteMuted(uint8_t track, uint8_t note) const
   }
   // 11 parts: scanning them beats keeping a per track 128 bit mask around
   const SEQ_TRACK &tr = _img.tracks[track];
-  for (uint8_t p = 0; p < PARTS_808; p++) {
+  for (uint8_t p = 0; p < PARTS_DRUM; p++) {
     if (tr.parts[p].mute && tr.parts[p].note == note) {
       return true;
     }
@@ -1212,16 +1212,16 @@ static void seqApplySetup(SEQ_TRACK &tr, const SEQ_TRACK &in)
   tr.accent_vel = in.accent_vel;
   tr.tune = in.tune;
   tr.roll_type = in.roll_type;
-  for (uint8_t p = 0; p < PARTS_808; p++) {
+  for (uint8_t p = 0; p < PARTS_DRUM; p++) {
     tr.parts[p].note = in.parts[p].note;
   }
 }
 
-// 808 events store the part note: follow a part remap coming from the session
-static void seqRemap808Events(SEQ_EVENT *ev, uint16_t count, const SEQ_PART *old_parts, const SEQ_PART *new_parts)
+// drum events store the part note: follow a part remap coming from the session
+static void seqRemapDrumEvents(SEQ_EVENT *ev, uint16_t count, const SEQ_PART *old_parts, const SEQ_PART *new_parts)
 {
   for (uint16_t i = 0; i < count; i++) {
-    for (uint8_t p = 0; p < PARTS_808; p++) {
+    for (uint8_t p = 0; p < PARTS_DRUM; p++) {
       if (old_parts[p].note == ev[i].note) {
         ev[i].note = new_parts[p].note;
         break;
@@ -1245,7 +1245,7 @@ void NoteSequencer::copyTrackConfigs(SEQ_TRACK *out) const
     out[t].cur_step = 0;
     out[t].mute = 0;
     out[t].last_note = 36;
-    for (uint8_t p = 0; p < PARTS_808; p++) {
+    for (uint8_t p = 0; p < PARTS_DRUM; p++) {
       out[t].parts[p].mute = 0;
     }
   }
@@ -1262,14 +1262,14 @@ void NoteSequencer::applyTrackSetup(uint8_t track, const SEQ_TRACK &setup)
     return;
   }
 
-  SEQ_PART old_parts[PARTS_808];
-  bool remap = (tr->type == SEQ_TRACK_808);
+  SEQ_PART old_parts[PARTS_DRUM];
+  bool remap = (tr->type == SEQ_TRACK_DRUM);
   if (remap) {
     memcpy(old_parts, tr->parts, sizeof(old_parts));
   }
   seqApplySetup(*tr, setup);
   if (remap) {
-    seqRemap808Events(slice(track), tr->count, old_parts, tr->parts);
+    seqRemapDrumEvents(slice(track), tr->count, old_parts, tr->parts);
   }
 }
 
@@ -1302,14 +1302,14 @@ void NoteSequencer::applyLayoutToImage(SEQ_IMAGE *img, const SEQ_TRACK *layout, 
       if (keep > 0) {
         memmove(&img->pool[off], &img->pool[src_off], keep * sizeof(SEQ_EVENT));
       }
-      SEQ_PART old_parts[PARTS_808];
-      bool remap = (tr->type == SEQ_TRACK_808);
+      SEQ_PART old_parts[PARTS_DRUM];
+      bool remap = (tr->type == SEQ_TRACK_DRUM);
       if (remap) {
         memcpy(old_parts, tr->parts, sizeof(old_parts));
       }
       seqApplySetup(*tr, layout[t]);
       if (remap && keep > 0) {
-        seqRemap808Events(&img->pool[off], keep, old_parts, tr->parts);
+        seqRemapDrumEvents(&img->pool[off], keep, old_parts, tr->parts);
       }
     } else {
       // new or dropped track: reset the slot, no events
@@ -1365,7 +1365,7 @@ void NoteSequencer::resetImage(SEQ_IMAGE *img)
     img->tracks[t].cursor = 0;
     img->tracks[t].cur_step = 0;
     img->tracks[t].mute = 0;
-    for (uint8_t p = 0; p < PARTS_808; p++) {
+    for (uint8_t p = 0; p < PARTS_DRUM; p++) {
       img->tracks[t].parts[p].mute = 0;
     }
   }

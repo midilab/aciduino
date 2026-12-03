@@ -2,10 +2,10 @@
 #include "../../aciduino.hpp"
 #include "../../interface/raw/main.h"
 
-// only 808 interface
+// only drum interface
 // Start by configuring sequencer/setup.h
-// 0x 303 and 1x 808 to get start
-// 4 voices for 808
+// 0x mono and 1x drum to get start
+// 4 voices for drum
 // global or per voice accent?
 
 //============================================
@@ -67,6 +67,6 @@ void initPort()
   uCtrl.init();
 
   // sequencer parameters could be initialized here?
-  // how many 303 tracks? 808 tracks? 
+  // how many mono tracks? drum tracks?
   aciduino.init();
 }

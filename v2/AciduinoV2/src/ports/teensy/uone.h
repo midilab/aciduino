@@ -2,6 +2,8 @@
 
 // your seq setup
 #define SEQ_MAX_TRACKS 8
+#define SEQ_MAX_NOTES           128
+#define SEQ_MAX_ACTIVE          24
 
 #include "../../aciduino.hpp"
 
@@ -9,11 +11,10 @@
 // Aciduino Features Setup
 //============================================
 
-//#define USE_CHANGER_ENCODER
+#define USE_CHANGER_ENCODER
 
 // uONE 16+8 pad grid: 8 pads above the 16 section pads are the strip controls
 #define USE_TRACK_STRIP
-#define USE_TRACK_STRIP_ENCODER
 
 // wich modules you need acidman?
 // PUSH and LED modules require booth PUSH_SPI and LED_SPI to point into some spi device
@@ -33,9 +34,6 @@
 //============================================
 // PINOUT Setup
 //============================================
-#define TRACK_STRIP_ENCODER_DEC_PIN       25
-#define TRACK_STRIP_ENCODER_INC_PIN       24
-
 // going to use changer encoder?
 #define NAV_ENCODER_DEC_PIN       25
 #define NAV_ENCODER_INC_PIN       24
@@ -112,16 +110,11 @@ void initPort() {
   uCtrl.din->plug(NAV_ENCODER_DEC_PIN);
   // inc
   uCtrl.din->plug(NAV_ENCODER_INC_PIN);
-#elif defined(USE_TRACK_STRIP_ENCODER)
-  // dec
-  uCtrl.din->plug(TRACK_STRIP_ENCODER_DEC_PIN);
-  // inc
-  uCtrl.din->plug(TRACK_STRIP_ENCODER_INC_PIN);
 #endif
   // shift button
   uCtrl.din->plug(NAV_SHIFT_PIN);
   // encoders setup
-#if defined(USE_CHANGER_ENCODER) || defined(USE_TRACK_STRIP_ENCODER)
+#if defined(USE_CHANGER_ENCODER)
   // in pair order always! and pairs starting with odd ids
   uCtrl.din->encoder(ENCODER_DEC, ENCODER_INC);
 #endif

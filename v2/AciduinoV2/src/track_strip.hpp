@@ -9,7 +9,7 @@
 
 // 16+8 pad surface, independent from the page/UI layer.
 //
-//   8 selector pads  : note | step | mute | pattern, then (free), (free), rec, play
+//   8 selector pads  : note | step | mute | pattern, dec, inc, rec, play
 //   16 section pads  : the active section surface
 //   16 pads on shift : global track select overlay
 //
@@ -26,21 +26,24 @@
 #ifndef TRACK_STRIP_LED_BASE
 #define TRACK_STRIP_LED_BASE 0
 #endif
-// shift is the din pin plugged after the encoder pair
+// shift is the din pin plugged after the changer encoder pair
 #ifndef TRACK_STRIP_SHIFT_PORT
-#if defined(USE_CHANGER_ENCODER) || defined(USE_TRACK_STRIP_ENCODER)
+#if defined(USE_CHANGER_ENCODER)
 #define TRACK_STRIP_SHIFT_PORT 2
 #else
 #define TRACK_STRIP_SHIFT_PORT 0
 #endif
 #endif
-// din plug order: decrementer then incrementer
-#ifndef TRACK_STRIP_ENCODER_DEC_PORT
-#define TRACK_STRIP_ENCODER_DEC_PORT 0
+// note section octave range: 0..108 keeps all 16 pads inside MIDI 0..127
+#ifndef TRACK_STRIP_NOTE_MIN
+#define TRACK_STRIP_NOTE_MIN 0
 #endif
-#ifndef TRACK_STRIP_ENCODER_INC_PORT
-#define TRACK_STRIP_ENCODER_INC_PORT 1
+#ifndef TRACK_STRIP_NOTE_MAX
+#define TRACK_STRIP_NOTE_MAX 108
 #endif
+static_assert(TRACK_STRIP_NOTE_MIN >= 0 && TRACK_STRIP_NOTE_MAX % 12 == 0 &&
+              TRACK_STRIP_NOTE_MAX + 15 <= 127,
+              "note octave range must keep the 16 pads inside MIDI 0..127");
 
 typedef enum {
   TRACK_STRIP_NOTE,
@@ -96,7 +99,9 @@ struct TrackStrip
   void selectTrack(uint8_t number);
   void padPress(uint8_t number);
   void padRelease(uint8_t number);
-  void encoderChange(int8_t dir);
+  void decInc(int8_t dir);
+  // bit0 = DEC led on, bit1 = INC led on: first/last position of the section
+  uint8_t moveLeds();
 
   void keyOn(uint8_t number);
   void keyOff(uint8_t number);
@@ -182,6 +187,8 @@ inline void TrackStrip::input(uint8_t port, uint16_t value)
         case 1: setSection(TRACK_STRIP_STEP); break;
         case 2: setSection(TRACK_STRIP_MUTE); break;
         case 3: setSection(TRACK_STRIP_PATTERN); break;
+        case 4: decInc(-1); break;
+        case 5: decInc(1); break;
         case 6: Aciduino::recToggle(); break;
         case 7: Aciduino::playStop(); break;
       }
@@ -201,11 +208,6 @@ inline void TrackStrip::input(uint8_t port, uint16_t value)
     padPress(pad);
     return;
   }
-
-  // encoder detents only ever arrive as a press
-  if (value == LOW) return;
-  if (port == TRACK_STRIP_ENCODER_DEC_PORT) encoderChange(-1);
-  else if (port == TRACK_STRIP_ENCODER_INC_PORT) encoderChange(1);
 }
 
 inline void TrackStrip::selectTrack(uint8_t number)
@@ -214,6 +216,7 @@ inline void TrackStrip::selectTrack(uint8_t number)
   if (aciduino.seq.trackType(number) == SEQ_TRACK_NONE) return;
   resetKeys();
   part_selected = 0;
+  mute_mode = TRACK_STRIP_MUTE_TRACKS;
   aciduino.setSelectedTrack(number);
 }
 
@@ -241,12 +244,10 @@ inline void TrackStrip::padRelease(uint8_t number)
   if (section == TRACK_STRIP_NOTE) keyOff(number);
 }
 
-inline void TrackStrip::encoderChange(int8_t dir)
+inline void TrackStrip::decInc(int8_t dir)
 {
-  // the track select overlay blocks the encoder so section state stays safe
-  if (shiftHeld()) return;
-
   uint8_t sel = track();
+  uint8_t type = aciduino.seq.trackType(sel);
 
   switch (section) {
     case TRACK_STRIP_NOTE:
@@ -254,31 +255,67 @@ inline void TrackStrip::encoderChange(int8_t dir)
       break;
 
     case TRACK_STRIP_STEP: {
-      if (aciduino.seq.trackType(sel) == SEQ_TRACK_NONE) return;
+      if (type == SEQ_TRACK_NONE) return;
       uint16_t size = aciduino.seq.getTrackLength(sel);
       uint8_t bars = (size + 15) / 16;
       if (bars <= 1) return;
       int16_t window = (int16_t)bar_window + dir;
-      if (window < 0) window = bars - 1;
-      else if (window >= bars) window = 0;
+      if (window < 0) window = 0;
+      else if (window >= bars) window = bars - 1;
       bar_window = window;
       break;
     }
 
     case TRACK_STRIP_MUTE:
       // 808: swap the 16 pads between global track mute and part mute
-      if (aciduino.seq.trackType(sel) == SEQ_TRACK_808) {
-        mute_mode = mute_mode == TRACK_STRIP_MUTE_TRACKS ? TRACK_STRIP_MUTE_PARTS : TRACK_STRIP_MUTE_TRACKS;
-      }
+      if (type != SEQ_TRACK_808) return;
+      mute_mode = dir < 0 ? TRACK_STRIP_MUTE_TRACKS : TRACK_STRIP_MUTE_PARTS;
       break;
 
     case TRACK_STRIP_PATTERN: {
       int16_t window = (int16_t)pattern_window + (int16_t)dir * 16;
-      if (window < 0 || window > lastPattern()) return;
+      int16_t last_bank = (int16_t)((lastPattern() / 16) * 16);
+      if (window < 0) window = 0;
+      else if (window > last_bank) window = last_bank;
       pattern_window = window;
       break;
     }
   }
+}
+
+inline uint8_t TrackStrip::moveLeds()
+{
+  uint8_t sel = track();
+  uint8_t type = aciduino.seq.trackType(sel);
+
+  switch (section) {
+    case TRACK_STRIP_NOTE:
+      if (type == SEQ_TRACK_NONE) return 0;
+      if (type == SEQ_TRACK_808) {
+        uint8_t note = aciduino.seq.getPartNote(sel, part_selected);
+        return (note == 0 ? 1 : 0) | (note >= 127 ? 2 : 0);
+      }
+      return (note_base <= TRACK_STRIP_NOTE_MIN ? 1 : 0) | (note_base >= TRACK_STRIP_NOTE_MAX ? 2 : 0);
+
+    case TRACK_STRIP_STEP: {
+      uint16_t size = type == SEQ_TRACK_NONE ? 0 : aciduino.seq.getTrackLength(sel);
+      uint8_t bars = (size + 15) / 16;
+      // a single bar has no previous/next, show both ends
+      if (bars <= 1) return 3;
+      return (bar_window == 0 ? 1 : 0) | (bar_window >= (uint8_t)(bars - 1) ? 2 : 0);
+    }
+
+    case TRACK_STRIP_MUTE:
+      if (type != SEQ_TRACK_808) return 3;
+      return mute_mode == TRACK_STRIP_MUTE_TRACKS ? 1 : 2;
+
+    case TRACK_STRIP_PATTERN: {
+      uint16_t last = lastPattern();
+      if (last / 16 == 0) return 3;
+      return (pattern_window == 0 ? 1 : 0) | (pattern_window >= (uint8_t)((last / 16) * 16) ? 2 : 0);
+    }
+  }
+  return 0;
 }
 
 //
@@ -413,7 +450,7 @@ inline void TrackStrip::noteChange(int8_t dir)
     return;
   }
 
-  note_base = constrain((int16_t)note_base + (int16_t)dir * 12, 0, 127);
+  note_base = constrain((int16_t)note_base + (int16_t)dir * 12, TRACK_STRIP_NOTE_MIN, TRACK_STRIP_NOTE_MAX);
 }
 
 //
@@ -482,12 +519,17 @@ inline void TrackStrip::render()
 
   uint8_t led = TRACK_STRIP_LED_BASE;
   bool blink = uCtrl.dout->blink();
+  uint8_t nav = moveLeds();
 
   // selector row
   for (uint8_t i=0; i < 8; i++) {
     bool on = false;
     if (i < TRACK_STRIP_SECTIONS) {
       on = section == i;
+    } else if (i == 4) {
+      on = nav & 1;
+    } else if (i == 5) {
+      on = nav & 2;
     } else if (i == 6) {
       on = aciduino.seq.getRecStatus();
     } else if (i == 7) {
@@ -553,6 +595,9 @@ inline void TrackStrip::render()
 
     case TRACK_STRIP_PATTERN: {
       uint16_t last = lastPattern();
+      // patterns may have been deleted since the window moved
+      uint8_t last_bank = (last / 16) * 16;
+      if (pattern_window > last_bank) pattern_window = last_bank;
       uint8_t current = type == SEQ_TRACK_NONE ? 0xFF : aciduino.getPatternGrid(sel);
       for (uint8_t i=0; i < 16; i++) {
         uint16_t pattern = (uint16_t)pattern_window + i;

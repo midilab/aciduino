@@ -14,7 +14,6 @@ The strip is enabled per port with:
 
 ```c
 #define USE_TRACK_STRIP           // 8 selector pads + 16 section pads
-#define USE_TRACK_STRIP_ENCODER   // optional: the encoder drives the active section
 ```
 
 ```
@@ -32,8 +31,8 @@ The strip is enabled per port with:
 | 2 | **step** section | on while it is the active section |
 | 3 | **mute** section | on while it is the active section |
 | 4 | **pattern** section | on while it is the active section |
-| 5 | free (reserved) | off |
-| 6 | free (reserved) | off |
+| 5 | **DEC** (previous / lower) | on at the first position of the section |
+| 6 | **INC** (next / upper) | on at the last position of the section |
 | 7 | **rec** toggle | on while recording is armed |
 | 8 | **play / stop** toggle | on while the sequencer is playing |
 
@@ -41,6 +40,9 @@ The strip is enabled per port with:
 - Tapping a section pad switches the 16 pads to that section immediately.
 - Only one section LED is lit at a time.
 - The section choice is not saved; a fresh boot starts on **note** again.
+- **DEC/INC do not wrap:** at the first position DEC stays there, at the last
+  position INC stays there. When a section has only one position (one bar, one
+  pattern bank, a 303/poly mute grid) both LEDs are on.
 
 ---
 
@@ -61,7 +63,7 @@ whatever section is currently active:
 
 While shift is held:
 
-- the **encoder is locked** (nothing moves the section data),
+- the **DEC/INC pads are locked** (nothing moves the section data),
 - the **8 selector pads are locked** (no accidental section change),
 - holding a note and then pressing shift still releases the note correctly.
 
@@ -80,17 +82,19 @@ The 16 pads play notes on the selected track.
 
 - Pad 1 is **C2** (note 36) by default, each following pad is one semitone:
   pads 1–16 = 16 semitones.
-- **Encoder** = octave up / down (±12 semitones).
-- LED: pad lit while it is held.
+- **DEC / INC** = octave down / up (±12 semitones), over note bases 0–108 so
+  every pad still lands inside MIDI 0–127.
+- LED: pad lit while it is held; DEC lit at the lowest octave, INC at the
+  highest.
 
 **808 tracks**
 
 - Pads 1–11 play drum parts 1–11. Pads 12–16 are inactive (dark).
 - The **last triggered part becomes the selected element**. It is the part shown
-  on the OLED and the part the encoder acts on.
-- **Encoder** = transpose the selected element one semitone up / down.
+  on the OLED and the part DEC/INC act on.
+- **DEC / INC** = transpose the selected element one semitone down / up.
   All events of that part are remapped to the new note.
-- LED: pad lit while it is held.
+- LED: pad lit while it is held; DEC lit at note 0, INC at note 127.
 
 **Recording from the note section**
 
@@ -107,8 +111,10 @@ A step editor for the selected track.
 
 - The 16 pads always show **one 16-step bar** of the sequence.
 - Tap a pad to toggle that step on/off and make it the **step cursor**.
-- **Encoder** = move to the previous / next 16-step bar. It only moves when the
-  track is longer than 16 steps (max bar count comes from the track length).
+- **DEC / INC** = move to the previous / next 16-step bar. They only move when
+  the track is longer than 16 steps (max bar count comes from the track length).
+- DEC lit on the first bar, INC on the last; both lit when the track is one bar
+  or shorter.
 - The bar shown does **not** follow the playhead. It stays where you put it, so
   editing is never pulled away under your finger.
 - On an **808** track the step pads edit the currently selected drum part.
@@ -144,14 +150,15 @@ Live track mutes.
 
 **808 tracks: track mute vs. part mute**
 
-With an 808 track selected, the encoder swaps the 16 pads between two modes:
+With an 808 track selected, DEC/INC swap the 16 pads between two modes:
 
 1. **Track mute** (default): pads mute/unmute whole tracks, like above.
 2. **Part mute**: pads 1–11 mute/unmute the drum parts of the selected 808
    track. Pads 12–16 are dark.
 
-Turn the encoder once to change mode, again to change back. On 303 and poly
-tracks the encoder does nothing in this section.
+Tap **INC** for part mute, **DEC** to go back to track mute. DEC is lit in track
+mute, INC in part mute. On 303 and poly tracks there is only the track mute grid:
+both DEC and INC LEDs are on and the two pads do nothing in this section.
 
 ### 3.4 Pattern
 
@@ -159,7 +166,9 @@ Pattern and scene selection.
 
 - Tap a pad to load that **pattern on every track** (a scene).
 - The pads show the visible 16 patterns of the pattern bank.
-- **Encoder** = move forward / backward by 16 patterns, when more patterns exist.
+- **DEC / INC** = move backward / forward by 16 patterns, when more patterns
+  exist. DEC lit on the first bank, INC on the last; both lit when only one bank
+  exists.
 
 LEDs:
 
@@ -179,6 +188,8 @@ save; the strip only does live scene loading.
 | Area | LED | Meaning |
 |------|-----|---------|
 | selector | 1–4 | active section |
+| selector | 5 | DEC: section at its first position |
+| selector | 6 | INC: section at its last position |
 | selector | 7 | rec armed |
 | selector | 8 | playing |
 | shift held | 16 pads | lit = track exists, blink = selected track |
@@ -190,15 +201,15 @@ save; the strip only does live scene loading.
 
 ---
 
-## 5. Encoder quick reference
+## 5. DEC / INC quick reference
 
-| Section | Encoder turn |
+| Section | DEC / INC tap |
 |---------|--------------|
-| note, 303/poly | octave up / down |
-| note, 808 | transpose the last triggered part one semitone |
+| note, 303/poly | octave down / up |
+| note, 808 | transpose the last triggered part one semitone down / up |
 | step | previous / next 16-step bar |
-| mute, 808 | switch track mute ⟷ part mute |
-| mute, 303/poly | no function |
+| mute, 808 | track mute / part mute |
+| mute, 303/poly | no function (both LEDs on) |
 | pattern | previous / next 16 patterns |
 | shift held | locked in every section |
 
@@ -213,29 +224,29 @@ save; the strip only does live scene loading.
 3. Turn **rec** on (selector pad 7) and make sure the sequencer is stopped.
 4. Tap the 16 pads: each press writes a note at the cursor and advances it.
 5. Select the **step** section to review the bar, toggle steps, or move to the
-   next bar with the encoder.
+   next bar with INC.
 6. Rec off, play, and the line runs.
 
 ### Mute a drum part on an 808
 
 1. Hold **shift**, select the 808 track.
 2. Select the **mute** section (selector pad 3).
-3. Turn the encoder once: the pads switch from track mute to part mute.
+3. Tap **INC** once: the pads switch from track mute to part mute.
 4. Tap pad 1–11 to mute/unmute that drum part.
-5. Turn the encoder again to return to track mutes.
+5. Tap **DEC** to return to track mutes.
 
 ### Change a scene
 
 1. Select the **pattern** section (selector pad 4).
 2. Tap a lit pad: that pattern loads on every track at once.
-3. Use the encoder to reach patterns 17–32, 33–48, and so on.
+3. Use **INC** to reach patterns 17–32, 33–48, and so on.
 
 ### Live play from the pads
 
 1. Hold **shift** to pick the track.
 2. Select the **note** section.
-3. Play. On 303/poly turn the encoder for octaves; on 808 trigger a part then
-   turn the encoder to transpose it.
+3. Play. On 303/poly tap DEC/INC for octaves; on 808 trigger a part then tap
+   DEC/INC to transpose it.
 
 ---
 
@@ -260,9 +271,6 @@ save; the strip only does live scene loading.
   done on the OLED pattern page.
 - **Section and track-selection state are not persisted.** A boot starts on the
   note section with the track the session loaded.
-- **Encoder direction:** if your encoder feels inverted (increment should go
-  forward), swap `TRACK_STRIP_ENCODER_DEC_PIN` and `TRACK_STRIP_ENCODER_INC_PIN`
-  in the port definition.
 - The strip works on ports with or without the page/OLED layer; the page module
   is never required.
 

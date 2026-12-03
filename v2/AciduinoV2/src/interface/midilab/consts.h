@@ -1,8 +1,7 @@
 
 typedef enum {
-  // the encoder pair comes first in the din plug order, so the enum must
-  // reserve it for any port that plugs an encoder, not only the nav changer
-#if defined(USE_CHANGER_ENCODER) || defined(USE_TRACK_STRIP_ENCODER)
+  // the changer encoder pair comes first in the din plug order
+#if defined(USE_CHANGER_ENCODER)
   ENCODER_DEC,
   ENCODER_INC,
 #endif

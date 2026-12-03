@@ -25,12 +25,7 @@
 // enable usb-midi? will eneble USE_MIDI3
 //#define USE_BT_MIDI_ESP32
 
-// enable Serial to be able to use on serial-to-midi bridges on PCs
-// like hairless midi or ttymidi
-// does it needs USE_MIDI1
-//#define USE_SERIAL_MIDI_115200
-
-//#define USE_MIDI1 // USB MIDI, if no TINY_USB in use it needs a serial-to-midi bridge on the other side: hariless midi or ttymidi
+#define USE_MIDI1 // USB MIDI
 //#define USE_MIDI2 // real MIDI serial port: connect to your hardware synths via MIDI cable(check midi out schematics for 3.3v)
 //#if defined(USE_BT_MIDI_ESP32)
 //#define USE_MIDI3 // BLE MIDI: bluetooth is not a good option to run realtime application like midi, so be aware of shit timming and issues(good for a midi controller only)
@@ -103,8 +98,8 @@
 
 // Display device
 // U8g2 args: rotation, reset, clock(SCL), data(SDA)
-//U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, 9, 8);
-U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, 9, 8);
+U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, 9, 8);
+//U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, 9, 8);
 
 // Midi device
 // initing midi devices
@@ -329,10 +324,6 @@ void initPort() {
   // Plugin MIDI interfaces to handle
 #if defined(USE_MIDI1)
   uCtrl.midi->plug(&MIDI1);
-  #if defined(USE_SERIAL_MIDI_115200) && !defined(CONFIG_TINYUSB_ENABLED)
-  // forces MidiInterface back to 115200
-  Serial.begin(115200);
-  #endif
 #endif
 #if defined(USE_MIDI2)
   uCtrl.midi->plug(&MIDI2);

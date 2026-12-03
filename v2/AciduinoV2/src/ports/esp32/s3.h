@@ -2,7 +2,7 @@
 
 #include "../../aciduino.hpp"
 
-// wroom on protoboard
+// ESP32-S3 N16R8 (44-pin DevKitC layout)
 
 //============================================
 // Aciduino Features Setup
@@ -19,7 +19,7 @@
 
 //#define USE_POT_MICRO
 
-#define FLIP_DISPLAY
+//#define FLIP_DISPLAY
 //#define INVERT_POT_READ
 
 // enable usb-midi? will eneble USE_MIDI3
@@ -28,13 +28,13 @@
 // enable Serial to be able to use on serial-to-midi bridges on PCs
 // like hairless midi or ttymidi
 // does it needs USE_MIDI1
-#define USE_SERIAL_MIDI_115200
+//#define USE_SERIAL_MIDI_115200
 
-#define USE_MIDI1 // USB MIDI, if no TINY_USB in use it needs a serial-to-midi bridge on the other side: hariless midi or ttymidi
-#define USE_MIDI2 // real MIDI serial port: connect to your hardware synths via MIDI cable(check midi out schematics for 3.3v)
-#if defined(USE_BT_MIDI_ESP32)
-#define USE_MIDI3 // BLE MIDI: bluetooth is not a good option to run realtime application like midi, so be aware of shit timming and issues(good for a midi controller only)
-#endif
+//#define USE_MIDI1 // USB MIDI, if no TINY_USB in use it needs a serial-to-midi bridge on the other side: hariless midi or ttymidi
+//#define USE_MIDI2 // real MIDI serial port: connect to your hardware synths via MIDI cable(check midi out schematics for 3.3v)
+//#if defined(USE_BT_MIDI_ESP32)
+//#define USE_MIDI3 // BLE MIDI: bluetooth is not a good option to run realtime application like midi, so be aware of shit timming and issues(good for a midi controller only)
+//#endif
 
 // wich modules you need acidman?
 // PUSH and LED modules require booth PUSH_SPI and LED_SPI to point into some spi device
@@ -52,7 +52,9 @@
 // PINOUT Setup
 //============================================
 
-// Some of the ADC2 pins are used as strapping pins (GPIO 0, 2, 15) thus cannot be used freely. Such is the case in the following official Development Kits:
+// ESP32-S3 N16R8 44-pin DevKitC: only GPIO0-21 and GPIO35-48 are on the
+// header. Avoid 22-25(absent), 26-32(in-package flash), 33-37(octal PSRAM),
+// 19/20(USB), 43/44(UART0), 0/3/45/46(strapping) and 39-42(JTAG).
 
 // going to use changer encoder?
 //#define NAV_ENCODER_DEC_PIN       13
@@ -61,20 +63,19 @@
 #define NAV_SHIFT_PIN             12
 
 #define NAV_FUNCTION1_PIN         14
-#define NAV_FUNCTION2_PIN         27
-#define NAV_GENERAL1_PIN          33
-#define NAV_GENERAL2_PIN          32
+#define NAV_FUNCTION2_PIN         13
+#define NAV_GENERAL1_PIN          4
+#define NAV_GENERAL2_PIN          6
 #define NAV_RIGHT_PIN             5
-#define NAV_UP_PIN                18
-#define NAV_DOWN_PIN              19
-#define NAV_LEFT_PIN              23
+#define NAV_UP_PIN                7
+#define NAV_DOWN_PIN              10
+#define NAV_LEFT_PIN              11
 
 //#define TRANSPORT_BUTTON_1_PIN    ??
 
 // going to use changer pot?
-// esp32 30pins
-// GPIO 15 - ADC2_3
-#define CHANGER_POT_PIN             15
+// GPIO 1 - ADC1_0 (ADC2 is unavailable while the radio is active)
+#define CHANGER_POT_PIN             1
 
 // 4 pot extension
 //#define POT_MICRO_1_PIN           15
@@ -101,8 +102,9 @@
 //============================================
 
 // Display device
-//U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
-U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
+// U8g2 args: rotation, reset, clock(SCL), data(SDA)
+//U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, 9, 8);
+U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE, 9, 8);
 
 // Midi device
 // initing midi devices
@@ -305,7 +307,7 @@ void initPort() {
   //
   uCtrl.initMidi();
   // ESP32 related
-#if defined(CONFIG_TINYUSB_ENABLED) && (defined(ARDUINO_ARCH_ESP32) || defined(ESP32))
+#if defined(USE_MIDI1) && defined(CONFIG_TINYUSB_ENABLED) && (defined(ARDUINO_ARCH_ESP32) || defined(ESP32))
   // initing esp32nativeusbmidi
   espNativeUsbMidi.begin();
   // initing USB device

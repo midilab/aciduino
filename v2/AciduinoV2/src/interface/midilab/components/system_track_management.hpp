@@ -78,7 +78,14 @@ struct TrackManagement : PageComponent {
     TrackTypeSelector selector(type != nullptr ? *type : SEQ_TRACK_MONO);
     selector.line = 5;
     selector.col = 1;
-    selector.selected = true;
+    // a modal has no focus flash: blinking would blank the value it draws
+    selector.selected = false;
+
+#if defined(USE_TRACK_STRIP)
+    // pad releases are swallowed while a modal drains the queues, so release
+    // anything held before the strip stops being serviced
+    trackStrip.resetKeys();
+#endif
 
     bool answered = false;
     bool yes = false;
@@ -93,9 +100,11 @@ struct TrackManagement : PageComponent {
           selector.view();
         }
         functionDrawCallback("no", "yes", 0, 0);
-        uCtrl.oled->refreshDisplay();
         redraw = false;
       }
+      // refreshDisplay is rate gated: retry every pass so the dialog is not
+      // stuck in the buffer behind the frame sent just before the modal opened
+      uCtrl.oled->refreshDisplay();
 
 #if defined(USE_DIN_MODULE)
       if (uCtrl.din != nullptr) {

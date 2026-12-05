@@ -86,6 +86,8 @@ struct TrackStrip
   void tick();
   // every played note(channel/track routed elsewhere)
   void noteOut(uint8_t msg_type, uint8_t note, uint8_t velocity, uint8_t track);
+  // release any note still held on the pads(modal dialogs swallow pad events)
+  void resetKeys();
 
   private:
   bool gate_dirty = false;
@@ -105,7 +107,6 @@ struct TrackStrip
 
   void keyOn(uint8_t number);
   void keyOff(uint8_t number);
-  void resetKeys();
   void advanceStep();
   void noteChange(int8_t dir);
 

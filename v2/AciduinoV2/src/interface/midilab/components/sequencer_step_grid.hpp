@@ -254,6 +254,9 @@ struct StepSequencer : PageComponent {
         if (selected_step >= size) {
           selected_step = size - 1;
         }
+#if defined(USE_TRACK_STRIP)
+        publishCursor();
+#endif
         return;
       }
 
@@ -337,6 +340,10 @@ struct StepSequencer : PageComponent {
           }
           break;
       }
+
+#if defined(USE_TRACK_STRIP)
+      publishCursor();
+#endif
 
       // keep grid nav aligned for user best ux experience
       //selected_grid = (float)(selected_locator+1) / locator_length > 0.5 ? 2 : 1;
@@ -656,6 +663,20 @@ struct StepSequencer : PageComponent {
 #endif
 
 #else // USE_TRACK_STRIP
+
+    // nav moved the page cursor: publish it so strip sync/render follow it
+    void publishCursor()
+    {
+      uint16_t size = aciduino.seq.getTrackLength(aciduino.getSelectedTrack());
+      if (size == 0) {
+        return;
+      }
+      if (selected_step >= size) {
+        selected_step = size - 1;
+      }
+      trackStrip.selected_step = selected_step;
+      trackStrip.bar_window = selected_step / 16;
+    }
 
     // the strip owns the pads and the step cursor: mirror it for the view
     void syncStripCursor()
